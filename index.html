@@ -84,7 +84,7 @@ svg text{fill:var(--mute);font-size:17px}
 .prj .row+.row{margin-top:8px}
 .prj select{flex:1}
 .grp+.prj{border-top:0}
-#nowtask{width:auto;max-width:100%;margin:4px auto 0;display:block;text-align:center}
+#nowcli,#nowtask{width:auto;max-width:100%;margin:4px auto 0;display:block;text-align:center}
 .tasks{margin-top:8px}
 .tasks summary{cursor:pointer;font-size:13px;color:var(--mute)}
 .task{display:flex;gap:8px;align-items:center;padding:6px 0 6px 6px}
@@ -103,6 +103,8 @@ textarea{resize:vertical;font:inherit}
 .who{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;background:var(--card2);color:var(--mute);margin-right:4px}
 .det{padding:10px 0;border-top:1px solid var(--line)}.det:first-child{border-top:0}.det .c{margin-top:3px;white-space:pre-wrap}
 .det .nc{color:var(--red);font-style:italic}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:45vh;overflow:auto}
+.kgrid button{white-space:normal;text-align:left;border-left:4px solid var(--c)}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .acts .sp{flex:1}
@@ -127,6 +129,7 @@ ol.small li{margin:4px 0}
 <section id="v-timer">
   <div class="card" id="now">
     <div id="nowproj"></div>
+    <select id="nowcli" class="hidden" title="Cliente"></select>
     <select id="nowtask" class="hidden" title="Tarea"></select>
     <div id="clock">00:00:00</div>
     <input id="note" placeholder="Comentario: ¿qué estás haciendo?">
@@ -252,6 +255,16 @@ ol.small li{margin:4px 0}
   <div class="acts"><button id="lclose">Cerrar</button><span class="sp"></span><button id="lcopy" class="hidden">⧉ Copiar enlace</button><button class="pri" id="lmake">Crear enlace</button></div>
 </dialog>
 
+<!-- ===== Elegir cliente (proyecto de varios clientes) ===== -->
+<dialog id="kdlg">
+  <h3 style="margin:0 0 4px">¿Para qué cliente?</h3>
+  <div id="ktitle" class="mute" style="margin-bottom:10px"></div>
+  <input id="kfind" placeholder="Buscar cliente…" class="hidden" style="margin-bottom:8px">
+  <div id="klist" class="kgrid"></div>
+  <div class="row" style="margin-top:12px"><input id="knew" placeholder="Otro cliente nuevo"><button id="kadd">＋ Crear</button></div>
+  <div class="acts"><button id="kcancel">Cancelar</button></div>
+</dialog>
+
 <!-- ===== Comentario al parar ===== -->
 <dialog id="cdlg">
   <h3 style="margin:0 0 8px">¿Qué has hecho?</h3>
@@ -265,6 +278,7 @@ ol.small li{margin:4px 0}
 <dialog id="dlg">
   <h3 id="dlgtitle" style="margin:0 0 6px">Registro</h3>
   <label>Proyecto</label><select id="eproj"></select>
+  <div id="eclibox" class="hidden"><label>Cliente</label><select id="ecli"></select></div>
   <div id="etaskbox"><label>Tarea</label><select id="etask"></select></div>
   <label>Fecha</label><input type="date" id="edate">
   <div class="row">
@@ -306,9 +320,16 @@ const clis=()=>D.clients.filter(c=>!c.deleted).sort((a,b)=>a.name.localeCompare(
 const cliById=id=>id&&D.clients.find(c=>c.id===id&&!c.deleted);
 const cliOf=p=>cliById(p&&p.cid);
 const SIN={id:'',name:'Sin cliente',color:'#8a9099'};
-/* Agrupa proyectos por cliente: clientes por orden alfabético y "Sin cliente" al final */
-function byClient(ps){const g=new Map();for(const c of clis())g.set(c.id,{c,ps:[]});g.set('',{c:SIN,ps:[]});
-  for(const p of ps)(g.get(cliOf(p)?p.cid:'')).ps.push(p);return[...g.values()].filter(x=>x.ps.length)}
+/* Proyectos de varios clientes (p. ej. Asistencia técnica): el cliente se elige en cada registro */
+const MULTI={id:'__multi',name:'Varios clientes',color:'#8a9099'};
+const isMulti=p=>!!(p&&p.multi);
+const entCid=e=>{const p=projById(e.pid);return isMulti(p)?(cliById(e.cid)?e.cid:''):(cliOf(p)?p.cid:'')};
+const entCli=e=>cliById(entCid(e));
+const cliTag=(c,cls='cli')=>c?` <span class="${cls}">· ${esc(c.name)}</span>`:'';
+/* Agrupa proyectos por cliente: primero los de varios clientes, luego por orden alfabético y "Sin cliente" al final */
+function byClient(ps){const g=new Map();g.set('__multi',{c:MULTI,ps:[]});for(const c of clis())g.set(c.id,{c,ps:[]});g.set('',{c:SIN,ps:[]});
+  for(const p of ps)(g.get(isMulti(p)?'__multi':cliOf(p)?p.cid:'')).ps.push(p);return[...g.values()].filter(x=>x.ps.length)}
+const projCliOpts=p=>cliOpts(isMulti(p)?'':cliOf(p)?p.cid:'')+`<option value="__multi"${isMulti(p)?' selected':''}>🔀 Varios clientes (se elige en cada registro)</option>`;
 const cliOpts=(sel,none='Sin cliente')=>`<option value="">${none}</option>`+clis().map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${esc(c.name)}</option>`).join('');
 const projOpts=ps=>{const gs=byClient(ps);return gs.length===1&&!gs[0].c.id?gs[0].ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(''):
   gs.map(g=>`<optgroup label="${esc(g.c.name)}">${g.ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</optgroup>`).join('')};
@@ -349,7 +370,8 @@ function newProject(name,cid=''){
   name=name.trim();if(!name)return null;
   const used=new Set(projs().map(p=>p.color));
   const color=COLORS.find(c=>!used.has(c))||COLORS[projs().length%COLORS.length];
-  const p=touch({id:uid(),name,color,cid,archived:false});
+  const multi=cid==='__multi';
+  const p=touch({id:uid(),name,color,cid:multi?'':cid,multi,archived:false});
   D.projects.push(p);save();return p;
 }
 function newClient(name){
@@ -359,14 +381,30 @@ function newClient(name){
   D.clients.push(c);save();return c;
 }
 function closeRunning(now){const closed=[];for(const e of ents())if(!e.end){e.end=now;touch(e);closed.push(e)}return closed}
-function start(pid,tid=''){
+function start(pid,tid='',cid){
+  const p=projById(pid);
+  if(isMulti(p)&&cid===undefined){pickClient(p,c=>start(pid,tid,c));return}
+  if(!isMulti(p))cid='';
   const now=Date.now(),r=running();
-  if(r&&r.pid===pid&&(r.tid||'')===tid)return;
+  if(r&&r.pid===pid&&(r.tid||'')===tid&&(r.cid||'')===cid)return;
   const closed=closeRunning(now);
-  D.entries.push(touch({id:uid(),pid,tid,start:now,end:null,note:''}));
+  D.entries.push(touch({id:uid(),pid,tid,cid,start:now,end:null,note:''}));
   save();render();askComment(closed);
 }
 function stop(){const closed=closeRunning(Date.now());save();render();askComment(closed)}
+/* Elegir cliente al empezar un proyecto de varios clientes */
+let pickCb=null;
+function pickClient(p,cb){pickCb=cb;
+  $('ktitle').innerHTML=`<span class="dot" style="background:${p.color}"></span> ${esc(p.name)}`;
+  $('klist').innerHTML=clis().map(c=>`<button data-c="${c.id}" style="--c:${c.color}">${esc(c.name)}</button>`).join('')||'<div class="mute small">Todavía no hay clientes: crea uno abajo.</div>';
+  $('knew').value='';$('kfind').value='';$('kfind').classList.toggle('hidden',clis().length<8);$('kdlg').showModal();
+  setTimeout(()=>(clis().length>=8?$('kfind'):$('knew')).focus(),50)}
+$('klist').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('kdlg').close();pickCb&&pickCb(b.dataset.c)};
+$('kfind').oninput=()=>{const q=$('kfind').value.toLowerCase();for(const b of $('klist').children)b.classList.toggle('hidden',!!q&&!b.textContent.toLowerCase().includes(q))};
+const kAdd=()=>{const c=newClient($('knew').value);if(!c)return;$('kdlg').close();pickCb&&pickCb(c.id)};
+$('kadd').onclick=kAdd;$('knew').onkeydown=e=>{if(e.key==='Enter')kAdd()};
+$('kcancel').onclick=()=>$('kdlg').close();
+
 /* Pide qué se ha hecho en los tramos que se acaban de cerrar (si no tienen comentario).
    Para las personas del equipo es obligatorio; para el administrador, opcional. */
 let cmQueue=[];
@@ -377,7 +415,7 @@ function askComment(list){
 function nextComment(){
   const e=cmQueue.shift();if(!e)return;
   const p=projById(e.pid),t=taskById(e.tid);
-  $('cinfo').innerHTML=`<span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b>${t?' › '+esc(t.name):''}${cliOf(p)?` <span class="cli">· ${esc(cliOf(p).name)}</span>`:''}<div class="mute small">${hm(e.start)} – ${hm(e.end)} · ${fmtH(e.end-e.start)}</div>`;
+  $('cinfo').innerHTML=`<span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b>${t?' › '+esc(t.name):''}${cliTag(entCli(e))}<div class="mute small">${hm(e.start)} – ${hm(e.end)} · ${fmtH(e.end-e.start)}</div>`;
   $('ctext').value='';$('cskip').classList.toggle('hidden',!isAdmin());$('cerr').textContent='';
   $('cdlg').dataset.e=e.id;$('cdlg').showModal();setTimeout(()=>$('ctext').focus(),50);
 }
@@ -415,16 +453,18 @@ function renderTimer(){
   $('plist').innerHTML=!list.length?'<div class="mute">Crea tu primer proyecto aquí abajo.</div>':
     plain?`<div class="pgrid">${list.map(btn).join('')}</div>`:
     gs.map(g=>`<div class="grp">${g.c.id?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)}</div><div class="pgrid">${g.ps.map(btn).join('')}</div>`).join('');
-  const qc=$('quickcli').value;$('quickcli').innerHTML=cliOpts(qc);$('quickcli').classList.toggle('hidden',!clis().length);
+  const qc=$('quickcli').value;$('quickcli').innerHTML=cliOpts(qc)+'<option value="__multi">🔀 Varios clientes</option>';$('quickcli').value=qc;$('quickcli').classList.toggle('hidden',!clis().length);
   $('note').value=r?r.note||'':'';
   if(r)$('nowtask').innerHTML=taskOpts(r.pid,r.tid||'')+'<option value="__new">＋ Nueva tarea…</option>';
+  const rm=r&&isMulti(projById(r.pid));$('nowcli').classList.toggle('hidden',!rm);
+  if(rm)$('nowcli').innerHTML=cliOpts(cliById(r.cid)?r.cid:'','— Elige el cliente —');
   $('nowtask').classList.toggle('hidden',!r);
   tick();
 }
 function tick(){
   const r=running(),p=r&&projById(r.pid),t0=dayStart(Date.now()),t1=addDays(t0,1);
   $('now').classList.toggle('idle',!r);
-  $('nowproj').innerHTML=r?`<span class="dot" style="background:${p.color}"></span>${esc(p.name)}${cliOf(p)?`<span class="cli">· ${esc(cliOf(p).name)}</span>`:''}`:'<span class="mute">Sin cronómetro en marcha — elige un proyecto</span>';
+  $('nowproj').innerHTML=r?`<span class="dot" style="background:${p.color}"></span>${esc(p.name)}${cliTag(entCli(r))}`:'<span class="mute">Sin cronómetro en marcha — elige un proyecto</span>';
   $('clock').textContent=clock(r?Date.now()-r.start:0);
   $('note').classList.toggle('hidden',!r);$('stopbtn').classList.toggle('hidden',!r);
   $('warn').classList.toggle('hidden',!(r&&Date.now()-r.start>8*3600e3));
@@ -436,9 +476,11 @@ setInterval(()=>{if(view==='timer')tick();else if(running())document.title=clock
 $('plist').onclick=e=>{const b=e.target.closest('[data-p]');if(b)start(b.dataset.p)};
 $('stopbtn').onclick=stop;
 /* Cambiar de tarea: si ya llevaba más de un minuto, se cierra ese tramo y empieza uno nuevo con la otra tarea */
+$('nowcli').onchange=()=>{const r=running();if(!r)return;const v=$('nowcli').value;
+  if(Date.now()-r.start<60e3){r.cid=v;touch(r);save();render()}else start(r.pid,r.tid||'',v)};
 $('nowtask').onchange=()=>{const r=running();if(!r)return;let v=$('nowtask').value;
   if(v==='__new'){const t=newTask(r.pid,prompt('Nombre de la nueva tarea:'));if(!t){renderTimer();return}v=t.id}
-  if(Date.now()-r.start<60e3){r.tid=v;touch(r);save();render()}else start(r.pid,v)};
+  if(Date.now()-r.start<60e3){r.tid=v;touch(r);save();render()}else start(r.pid,v,r.cid||'')};
 $('note').oninput=()=>{const r=running();if(r){r.note=$('note').value;touch(r);save()}};
 $('fixrun').onclick=e=>{e.preventDefault();openEdit(running())};
 const quick=()=>{const p=newProject($('quickname').value,$('quickcli').value);if(p){$('quickname').value='';render()}};
@@ -453,12 +495,13 @@ function openEdit(e){
   const ps=e?projs().filter(p=>!p.archived||p.id===e.pid):active();
   $('eproj').innerHTML=projOpts(ps);
   const fillTasks=sel=>{const pid=$('eproj').value;$('etask').innerHTML=taskOpts(pid,sel)+'<option value="__new">＋ Nueva tarea…</option>';$('etask').value=sel||''};
-  $('eproj').onchange=()=>fillTasks('');
+  const fillCli=sel=>{const m=isMulti(projById($('eproj').value));$('eclibox').classList.toggle('hidden',!m);if(m)$('ecli').innerHTML=cliOpts(cliById(sel)?sel:'','— Elige el cliente —')};
+  $('eproj').onchange=()=>{fillTasks('');fillCli($('ecli').value)};
   $('etask').onchange=()=>{if($('etask').value!=='__new')return;const t=newTask($('eproj').value,prompt('Nombre de la nueva tarea:'));fillTasks(t?t.id:'')};
   const now=Date.now();
   if(e){$('eproj').value=e.pid;$('edate').value=dateIn(e.start);$('estart').value=hm(e.start);$('eend').value=e.end?hm(e.end):'';$('enote').value=e.note||''}
   else{$('eproj').value=ps[0]?.id||'';$('edate').value=dateIn(now);$('estart').value=hm(now-3600e3);$('eend').value=hm(now);$('enote').value=''}
-  fillTasks(e?(taskById(e.tid)?e.tid:''):'');
+  fillTasks(e?(taskById(e.tid)?e.tid:''):'');fillCli(e?e.cid||'':'');
   const w=e?WHO.get(e)||'me':'me';
   $('dlgtitle').textContent=(e?'Editar registro':'Añadir tiempo a mano')+(w!=='me'?' · '+whoName(w):'');$('eerr').textContent='';
   $('edel').classList.toggle('hidden',!e);
@@ -475,9 +518,11 @@ $('esave').onclick=()=>{
   else if(!editing||editing.end){alert('Pon la hora de fin.');return}
   if(en&&en-st>24*3600e3){alert('Un registro no puede durar más de 24 horas.');return}
   if(!en&&st>Date.now()){alert('La hora de inicio no puede estar en el futuro.');return}
+  const multi=isMulti(projById($('eproj').value));
+  if(multi&&!$('ecli').value){$('eerr').textContent='Elige el cliente de este registro.';return}
   if(!isAdmin()&&en&&!$('enote').value.trim()){$('eerr').textContent='Escribe un comentario con lo que se hizo.';return}
   const e=editing||{id:uid()};
-  Object.assign(e,{pid:$('eproj').value,tid:$('etask').value==='__new'?'':$('etask').value,start:st,end:en,note:$('enote').value.trim()});touch(e);
+  Object.assign(e,{pid:$('eproj').value,cid:multi?$('ecli').value:'',tid:$('etask').value==='__new'?'':$('etask').value,start:st,end:en,note:$('enote').value.trim()});touch(e);
   if(!editing)D.entries.push(e);
   save();$('dlg').close();render();
 };
@@ -499,7 +544,7 @@ function renderLog(){
     +'<optgroup label="Proyectos">'+projs().map(p=>`<option value="p:${p.id}">${esc(p.name)}${p.archived?' (archivado)':''}</option>`).join('')+'</optgroup>';
   $('logfilter').value=f;if($('logfilter').value!==f)$('logfilter').value='';
   const fv=$('logfilter').value,ok=e=>{if(!fv)return true;const p=projById(e.pid);
-    return fv[0]==='p'?e.pid===fv.slice(2):(cliOf(p)?p.cid:'')===fv.slice(2)};
+    return fv[0]==='p'?e.pid===fv.slice(2):entCid(e)===fv.slice(2)};
   paintWho();
   const list=viewEnts().filter(ok).sort((a,b)=>b.start-a.start),many=hasTeam()&&who==='all';
   const groups=new Map();for(const e of list){const k=dayStart(e.start);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(e)}
@@ -508,7 +553,7 @@ function renderLog(){
     const es=groups.get(k),tot=es.reduce((s,e)=>s+((e.end||Date.now())-e.start),0);
     return `<div class="day"><div class="dayh"><span>${cap(new Date(k).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><b>${fmtH(tot)}</b></div><div class="card" style="padding:0;overflow:hidden">${
       es.map(e=>{const p=projById(e.pid);return `<div class="ent" data-e="${e.id}"><span class="dot" style="background:${p.color}"></span>
-      <div class="t"><div>${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${taskById(e.tid)?' › '+esc(taskById(e.tid).name):''}${cliOf(p)?` <span class="cli small">· ${esc(cliOf(p).name)}</span>`:''}</div><div class="mute small">${hm(e.start)} – ${e.end?hm(e.end):'en marcha'}${e.note?' · '+esc(e.note):e.end?' · <span style="color:var(--red)">sin comentario</span>':''}</div></div>
+      <div class="t"><div>${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${taskById(e.tid)?' › '+esc(taskById(e.tid).name):''}${cliTag(entCli(e),'cli small')}${isMulti(p)&&!entCli(e)?' <span class="small" style="color:var(--red)">· sin cliente</span>':''}</div><div class="mute small">${hm(e.start)} – ${e.end?hm(e.end):'en marcha'}${e.note?' · '+esc(e.note):e.end?' · <span style="color:var(--red)">sin comentario</span>':''}</div></div>
       <span class="d">${e.end?fmtH(e.end-e.start):'⏺ '+clock(Date.now()-e.start)}</span></div>`}).join('')}</div></div>`}).join('')
     :'<div class="card mute">Todavía no hay registros.</div>';
   $('logmore').classList.toggle('hidden',keys.length<=logDays);
@@ -546,7 +591,7 @@ function renderRep(){
   const total=sr(null,a,b);$('rtotal').textContent=fmtH(total);
   const ps=projs().map(p=>({p,t:sr(p.id,a,b)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t);
   const barRow=(color,name,t)=>`<div class="prow"><div class="row"><span class="dot" style="background:${color}"></span><span style="flex:1">${name}</span><b>${fmtH(t)}</b><span class="mute small" style="width:42px;text-align:right">${Math.round(t/total*100)}%</span></div><div class="bar"><i style="width:${t/total*100}%;background:${color}"></i></div></div>`;
-  const cs=[...clis(),SIN].map(c=>({c,t:ps.filter(x=>(cliOf(x.p)?x.p.cid:'')===c.id).reduce((s,x)=>s+x.t,0)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t);
+  const cs=[...clis(),SIN].map(c=>({c,t:VE.filter(e=>entCid(e)===c.id).reduce((s,e)=>s+overlap(e,a,b),0)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t);
   $('rclicard').classList.toggle('hidden',!clis().length);$('rby').parentNode.classList.toggle('hidden',!clis().length);
   if(!clis().length)rp.by='proj';
   for(const x of $('rby').children)x.classList.toggle('on',x.dataset.b===rp.by);
@@ -555,14 +600,14 @@ function renderRep(){
     $('rper').innerHTML=ws.length?ws.map(({w,t},i)=>barRow(COLORS[i%COLORS.length],esc(whoName(w)),t)).join(''):'<div class="mute">Sin tiempo registrado en este periodo.</div>'}
   renderDetail(VE,a,b,cs);
   $('rcli').innerHTML=cs.length?cs.map(({c,t})=>barRow(c.color,esc(c.name),t)).join(''):'<div class="mute">Sin tiempo registrado en este periodo.</div>';
-  $('rproj').innerHTML=ps.length?ps.map(({p,t})=>`<div class="prow"><div class="row"><span class="dot" style="background:${p.color}"></span><span style="flex:1">${esc(p.name)}${cliOf(p)?` <span class="cli small">· ${esc(cliOf(p).name)}</span>`:''}</span><b>${fmtH(t)}</b><span class="mute small" style="width:42px;text-align:right">${Math.round(t/total*100)}%</span></div><div class="bar"><i style="width:${t/total*100}%;background:${p.color}"></i></div>${taskRows(p,a,b)}</div>`).join('')
+  $('rproj').innerHTML=ps.length?ps.map(({p,t})=>`<div class="prow"><div class="row"><span class="dot" style="background:${p.color}"></span><span style="flex:1">${esc(p.name)}${isMulti(p)?' <span class="cli small">· varios clientes</span>':cliTag(cliOf(p),'cli small')}</span><b>${fmtH(t)}</b><span class="mute small" style="width:42px;text-align:right">${Math.round(t/total*100)}%</span></div><div class="bar"><i style="width:${t/total*100}%;background:${p.color}"></i></div>${taskRows(p,a,b)}</div>`).join('')
     :'<div class="mute">Sin tiempo registrado en este periodo.</div>';
   // gráfico apilado
   const bk=buckets(a,b);
   if(!bk.length||!total){$('rchart').innerHTML='';return}
   const W=700,H=230,L=48,B=28,T=10,cw=(W-L)/bk.length,bw=Math.max(3,cw*.68);
   const vals=bk.map(([x,y])=>rp.by==='cli'
-    ?cs.map(({c})=>({c:c.color,v:ps.filter(o=>(cliOf(o.p)?o.p.cid:'')===c.id).reduce((s,o)=>s+sr(o.p.id,x,y),0)}))
+    ?cs.map(({c})=>({c:c.color,v:VE.filter(e=>entCid(e)===c.id).reduce((s,e)=>s+overlap(e,x,y),0)}))
     :ps.map(({p})=>({c:p.color,v:sr(p.id,x,y)})));
   const maxH=Math.max(1,...vals.map(v=>v.reduce((s,o)=>s+o.v,0)/3600e3));
   const step=maxH<=4?1:maxH<=10?2:maxH<=40?10:maxH<=100?25:maxH<=200?50:100,top=Math.ceil(maxH/step)*step;
@@ -580,7 +625,7 @@ function renderDetail(L,a,b,cs){
   sel.innerHTML=cs.length?cs.map(({c})=>`<option value="${c.id}">${esc(c.name)}</option>`).join(''):'<option value="">—</option>';
   sel.value=cs.some(x=>x.c.id===cur)?cur:(cs[0]?.c.id??'');
   const cid=sel.value,many=hasTeam()&&who==='all';
-  const rows=L.filter(e=>overlap(e,a,b)>0&&(cliOf(projById(e.pid))?projById(e.pid).cid:'')===cid).sort((x,y)=>y.start-x.start);
+  const rows=L.filter(e=>overlap(e,a,b)>0&&entCid(e)===cid).sort((x,y)=>y.start-x.start);
   $('rdet').innerHTML=!cs.length?'<div class="mute">Sin tiempo registrado en este periodo.</div>':rows.map(e=>{const p=projById(e.pid),t=taskById(e.tid);
     return `<div class="det" data-e="${e.id}" style="cursor:pointer"><div class="row"><span style="flex:1"><span class="mute small">${new Date(e.start).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})} · ${hm(e.start)}</span> ${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${t?' › '+esc(t.name):''}</span><b class="small">${e.end?fmtH(e.end-e.start):'en marcha'}</b></div>
       <div class="c${e.note?'':' nc'}">${e.note?esc(e.note):'Sin comentario'}</div></div>`}).join('');
@@ -594,7 +639,7 @@ $('csvbtn').onclick=()=>{
   const{a,b,label}=period();
   const rows=viewEnts().filter(e=>overlap(e,a,b)>0).sort((x,y)=>x.start-y.start);
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
-  const lines=['Fecha;Persona;Cliente;Proyecto;Tarea;Inicio;Fin;Horas;Comentario',...rows.map(e=>[new Date(e.start).toLocaleDateString('es-ES'),q(whoName(WHO.get(e)||'me')),q(cliOf(projById(e.pid))?.name||''),q(projById(e.pid).name),q(taskById(e.tid)?.name||''),hm(e.start),e.end?hm(e.end):'',(((e.end||Date.now())-e.start)/3600e3).toFixed(2).replace('.',','),q(e.note||'')].join(';'))];
+  const lines=['Fecha;Persona;Cliente;Proyecto;Tarea;Inicio;Fin;Horas;Comentario',...rows.map(e=>[new Date(e.start).toLocaleDateString('es-ES'),q(whoName(WHO.get(e)||'me')),q(entCli(e)?.name||''),q(projById(e.pid).name),q(taskById(e.tid)?.name||''),hm(e.start),e.end?hm(e.end):'',(((e.end||Date.now())-e.start)/3600e3).toFixed(2).replace('.',','),q(e.note||'')].join(';'))];
   download('﻿'+lines.join('\r\n'),`horas-${label.replace(/[^\wáéíóúñ-]+/gi,'-')}.csv`,'text/csv');
 };
 function download(text,name,type){const u=URL.createObjectURL(new Blob([text],{type}));const l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
@@ -615,12 +660,12 @@ function renderProj(){
   const hasC=clis().length;
   const row=p=>`<div class="prj" data-p="${p.id}">
     <div class="row"><input type="color" value="${p.color}" data-a="color"><input type="text" value="${esc(p.name)}" data-a="name"><span class="mute small" style="white-space:nowrap">${fmtH(totals.get(p.id)||0)}</span></div>
-    <div class="row">${hasC?`<select data-a="cli" title="Cliente">${cliOpts(cliOf(p)?p.cid:'')}</select>`:'<span style="flex:1"></span>'}
+    <div class="row">${hasC?`<select data-a="cli" title="Cliente">${projCliOpts(p)}</select>`:'<span style="flex:1"></span>'}
     ${isAdmin()?`<button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button>`:''}</div>${taskBox(p)}</div>`;
   const act=active(),arch=projs().filter(p=>p.archived);
   const grouped=ps=>{const gs=byClient(ps);return gs.length===1&&!gs[0].c.id?ps.map(row).join(''):gs.map(g=>`<div class="grp" style="margin-top:14px">${g.c.id?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)}</div>`+g.ps.map(row).join('')).join('')};
   $('projlist').innerHTML=grouped(act)||'<div class="mute">No hay proyectos activos.</div>';
-  const nc=$('newpcli').value;$('newpcli').innerHTML=cliOpts(nc);$('newpcli').classList.toggle('hidden',!clis().length);
+  const nc=$('newpcli').value;$('newpcli').innerHTML=cliOpts(nc)+'<option value="__multi">🔀 Varios clientes (se elige en cada registro)</option>';$('newpcli').value=nc;$('newpcli').classList.toggle('hidden',!clis().length);
   const np=new Map();for(const x of active())if(cliOf(x))np.set(x.cid,(np.get(x.cid)||0)+1);
   $('clilist').innerHTML=clis().map(c=>`<div class="projrow" data-c="${c.id}"><input type="color" value="${c.color}" data-a="color"><input type="text" value="${esc(c.name)}" data-a="name">
     <span class="mute small" style="white-space:nowrap">${np.get(c.id)||0} proy.</span>${isAdmin()?'<button data-a="del" class="danger" title="Eliminar">✕</button>':''}</div>`).join('')
@@ -638,7 +683,7 @@ for(const id of ['projlist','archlist']){
     if(t&&a==='tname'){if(e.target.value.trim()){t.name=e.target.value.trim();touch(t);save()}return}
     if(a==='tnew')return;
     if(a==='color')p.color=e.target.value;if(a==='name'&&e.target.value.trim())p.name=e.target.value.trim();
-    if(a==='cli'){p.cid=e.target.value;touch(p);save();renderProj();return}touch(p);save()};
+    if(a==='cli'){const v=e.target.value;p.multi=v==='__multi';p.cid=p.multi?'':v;touch(p);save();renderProj();return}touch(p);save()};
   $(id).onclick=e=>{const a=e.target.dataset.a,p=projById(e.target.closest('[data-p]')?.dataset.p);if(!p)return;
     const t=taskById(e.target.closest('[data-t]')?.dataset.t);
     if(a==='tadd'){const inp=e.target.previousElementSibling;if(newTask(p.id,inp.value)){openTasks.add(p.id);renderProj();const box=document.querySelector(`#${id} details[data-p="${p.id}"] [data-a=tnew]`);if(box)box.focus()}return}
