@@ -99,6 +99,10 @@ svg text{fill:var(--mute);font-size:17px}
 .cli{color:var(--mute);font-weight:400}
 .seg{display:inline-flex;gap:4px}.seg button{padding:4px 10px;font-size:13px}.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(440px,94vw)}
+textarea{resize:vertical;font:inherit}
+.who{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;background:var(--card2);color:var(--mute);margin-right:4px}
+.det{padding:10px 0;border-top:1px solid var(--line)}.det:first-child{border-top:0}.det .c{margin-top:3px;white-space:pre-wrap}
+.det .nc{color:var(--red);font-style:italic}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .acts .sp{flex:1}
@@ -125,7 +129,7 @@ ol.small li{margin:4px 0}
     <div id="nowproj"></div>
     <select id="nowtask" class="hidden" title="Tarea"></select>
     <div id="clock">00:00:00</div>
-    <input id="note" placeholder="¿En qué estás trabajando? (opcional)">
+    <input id="note" placeholder="Comentario: ¿qué estás haciendo?">
     <button id="stopbtn">■ Parar</button>
     <div id="warn" class="hidden">Lleva más de 8 horas en marcha. ¿Se te olvidó pararlo? <a href="#" id="fixrun">Corregir</a></div>
   </div>
@@ -144,7 +148,8 @@ ol.small li{margin:4px 0}
 <!-- ===== Registros ===== -->
 <section id="v-log" class="hidden">
   <div class="card">
-    <div class="row">
+    <div class="row" style="flex-wrap:wrap">
+      <select class="whosel hidden" title="Ver horas de"></select>
       <select id="logfilter"></select>
       <button id="manualbtn2" style="white-space:nowrap">＋ A mano</button>
     </div>
@@ -159,6 +164,7 @@ ol.small li{margin:4px 0}
     <div class="per" id="pertype">
       <button data-t="day">Día</button><button data-t="week" class="on">Semana</button><button data-t="month">Mes</button><button data-t="year">Año</button>
     </div>
+    <select class="whosel hidden" style="margin-top:12px" title="Ver horas de"></select>
     <div class="nav2"><button id="rprev">‹</button><b id="rlabel"></b><button id="rnext">›</button></div>
   </div>
   <div class="card">
@@ -166,8 +172,10 @@ ol.small li{margin:4px 0}
     <div class="row small mute" style="margin-bottom:6px">Colores del gráfico: <span class="seg" id="rby"><button data-b="proj" class="on">Proyecto</button><button data-b="cli">Cliente</button></span></div>
     <div id="rchart"></div>
   </div>
+  <div class="card hidden" id="rpercard"><div class="h2"><h2>Por persona</h2></div><div id="rper"></div></div>
   <div class="card" id="rclicard"><div class="h2"><h2>Por cliente</h2></div><div id="rcli"></div></div>
   <div class="card"><div class="h2"><h2>Por proyecto</h2></div><div id="rproj"></div></div>
+  <div class="card"><div class="h2"><h2>Detalle por cliente</h2><select id="rdetcli" style="width:auto;max-width:55%"></select></div><div id="rdet"></div></div>
 </section>
 
 <!-- ===== Proyectos ===== -->
@@ -191,9 +199,11 @@ ol.small li{margin:4px 0}
     <div class="h2"><h2>🔄 Sincronizar móvil y ordenador</h2></div>
     <div class="small mute">Tus horas se guardan en el archivo <code>horas.json</code> de un repositorio de GitHub. Así todos tus dispositivos ven lo mismo.</div>
     <label>Usuario de GitHub</label><input id="ghowner" readonly placeholder="Escribe tu usuario" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <label>Repositorio donde guardar los datos</label><input id="ghrepo" readonly placeholder="Escribe el nombre del repositorio" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label>Repositorio de tus horas</label><input id="ghrepo" readonly placeholder="Escribe el nombre del repositorio" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label>Repositorio común (clientes y proyectos compartidos)</label><input id="ghcommon" readonly placeholder="Déjalo vacío si trabajas solo · p. ej. horas-comun" autocomplete="off" autocapitalize="off" spellcheck="false">
     <label>Token de acceso</label><div class="row tokrow"><input id="ghtoken" type="text" class="mask" name="mh-token-x" readonly placeholder="Pega aquí el token" autocomplete="off" data-lpignore="true" data-1p-ignore autocapitalize="off" spellcheck="false"><button id="ghpaste">📋 Pegar</button><button id="ghcopy" title="Copiar el token">⧉ Copiar</button><button id="ghshow" title="Mostrar">👁</button></div>
     <div class="acts"><button id="ghoff" class="danger">Desconectar</button><span class="sp"></span><button class="pri" id="ghsave">Guardar y sincronizar</button></div>
+    <div id="roleline" class="small mute" style="margin-top:8px"></div>
     <div id="ghstatus" class="small" style="margin-top:8px"></div>
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
       <button id="ghlink">🔗 Crear enlace de acceso</button>
@@ -208,6 +218,13 @@ ol.small li{margin:4px 0}
       </ol>
     </details>
   </div>
+  <div class="card" id="teamcard">
+    <div class="h2"><h2>👥 Equipo</h2></div>
+    <div class="small mute">Cada persona guarda sus horas en su propio repositorio privado. Tu token debe tener acceso a todos ellos; el de cada persona, solo a su repositorio y al común. Así nadie más que tú ve las horas de los demás.</div>
+    <div id="teamlist" style="margin-top:8px"></div>
+    <div class="row addrow" style="margin-top:10px"><input id="tname" placeholder="Nombre"><input id="trepo" placeholder="Repositorio (p. ej. horas-ana)" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="pri" id="tadd">Añadir</button></div>
+    <div id="tstatus" class="small" style="margin-top:8px"></div>
+  </div>
   <div class="card">
     <div class="h2"><h2>💾 Copia de seguridad</h2></div>
     <div class="row"><button id="expjson">⬇ Descargar copia</button><button id="impjson">⬆ Cargar copia</button></div>
@@ -220,6 +237,15 @@ ol.small li{margin:4px 0}
 </section>
 </main>
 
+<!-- ===== Comentario al parar ===== -->
+<dialog id="cdlg">
+  <h3 style="margin:0 0 8px">¿Qué has hecho?</h3>
+  <div id="cinfo" style="margin-bottom:6px"></div>
+  <textarea id="ctext" rows="4" placeholder="Describe brevemente el trabajo realizado"></textarea>
+  <div class="small" id="cerr" style="color:var(--red)"></div>
+  <div class="acts"><button id="cskip">Omitir</button><span class="sp"></span><button class="pri" id="csave">Guardar comentario</button></div>
+</dialog>
+
 <!-- ===== Editor de registro ===== -->
 <dialog id="dlg">
   <h3 id="dlgtitle" style="margin:0 0 6px">Registro</h3>
@@ -231,7 +257,8 @@ ol.small li{margin:4px 0}
     <div style="flex:1"><label>Fin</label><input type="time" id="eend"></div>
   </div>
   <div class="small mute" id="ehint" style="margin-top:6px"></div>
-  <label>Nota</label><input id="enote" placeholder="Opcional">
+  <label>Comentario: ¿qué se hizo?</label><textarea id="enote" rows="3" placeholder="Ej.: revisión de facturas de noviembre y llamada con el cliente"></textarea>
+  <div class="small" id="eerr" style="color:var(--red)"></div>
   <div class="acts"><button class="danger" id="edel">Eliminar</button><span class="sp"></span><button id="ecancel">Cancelar</button><button class="pri" id="esave">Guardar</button></div>
 </dialog>
 
@@ -246,11 +273,15 @@ const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 
 /* ===== Datos ===== */
 let D=(()=>{try{const d=JSON.parse(localStorage.getItem('mh_data'));if(d&&Array.isArray(d.projects))return d}catch(e){}return{projects:[],entries:[]}})();
-function save(){try{localStorage.setItem('mh_data',JSON.stringify(D))}catch(e){}schedulePush()}
+/* Horas de otras personas (solo administrador): { repo: {entries:[...]} } */
+let O=(()=>{try{return JSON.parse(localStorage.getItem('mh_others'))||{}}catch(e){return{}}})();
+function saveLocal(){try{localStorage.setItem('mh_data',JSON.stringify(D));localStorage.setItem('mh_others',JSON.stringify(O))}catch(e){}}
+function save(){saveLocal();schedulePush()}
 const touch=o=>{o.updated=Date.now();return o};
 if(!Array.isArray(D.clients))D.clients=[];
 if(!Array.isArray(D.tasks))D.tasks=[];
-const KINDS=['clients','projects','tasks','entries'];
+if(!Array.isArray(D.people))D.people=[];
+const KINDS=['clients','projects','tasks','people','entries'];
 const taskById=id=>id&&D.tasks.find(t=>t.id===id&&!t.deleted);
 const tasksOf=(pid,keep)=>D.tasks.filter(t=>t.pid===pid&&!t.deleted&&(!t.done||t.id===keep));
 const taskOpts=(pid,sel)=>'<option value="">Sin tarea</option>'+tasksOf(pid,sel).map(t=>`<option value="${t.id}"${t.id===sel?' selected':''}>${esc(t.name)}</option>`).join('');
@@ -271,6 +302,21 @@ const active=()=>projs().filter(p=>!p.archived);
 const ents=()=>D.entries.filter(e=>!e.deleted&&projById(e.pid));
 const projById=id=>D.projects.find(p=>p.id===id&&!p.deleted);
 const running=()=>ents().find(e=>!e.end);
+const team=()=>D.people.filter(p=>!p.deleted).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+const isAdmin=()=>S.role!=='user';
+const hasTeam=()=>isAdmin()&&team().length>0;
+/* Quién es cada registro: 'me' o el repositorio de la persona */
+const WHO=new WeakMap();
+let who=localStorage.getItem('mh_who')||'me';
+const whoName=w=>w==='me'?(S.name||'Yo'):(team().find(p=>p.repo===w)?.name||w);
+const tagged=(arr,w)=>(arr||[]).filter(e=>!e.deleted&&projById(e.pid)).map(e=>(WHO.set(e,w),e));
+function viewEnts(sc=who){
+  if(!hasTeam())sc='me';
+  if(sc==='me')return tagged(D.entries,'me');
+  if(sc==='all')return[tagged(D.entries,'me'),...team().map(p=>tagged(O[p.repo]?.entries,p.repo))].flat();
+  return tagged(O[sc]?.entries,sc);
+}
+const findEnt=id=>D.entries.find(e=>e.id===id)||Object.values(O).flatMap(o=>o.entries||[]).find(e=>e.id===id);
 
 /* ===== Tiempo ===== */
 const dayStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);return+d};
@@ -281,7 +327,7 @@ const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000));return pad(Math.floor(s
 const fmtH=ms=>{const m=Math.round(ms/60000),h=Math.floor(m/60);return h?`${h} h ${pad(m%60)} min`:`${m} min`};
 const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
 const dateIn=t=>{const d=new Date(t);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
-const sumRange=(pid,a,b)=>ents().filter(e=>!pid||e.pid===pid).reduce((s,e)=>s+overlap(e,a,b),0);
+const sumRange=(pid,a,b,list=ents())=>list.filter(e=>!pid||e.pid===pid).reduce((s,e)=>s+overlap(e,a,b),0);
 
 /* ===== Acciones ===== */
 function newProject(name,cid=''){
@@ -297,14 +343,35 @@ function newClient(name){
   const c=touch({id:uid(),name,color:COLORS.find(x=>!used.has(x))||COLORS[clis().length%COLORS.length]});
   D.clients.push(c);save();return c;
 }
+function closeRunning(now){const closed=[];for(const e of ents())if(!e.end){e.end=now;touch(e);closed.push(e)}return closed}
 function start(pid,tid=''){
   const now=Date.now(),r=running();
   if(r&&r.pid===pid&&(r.tid||'')===tid)return;
-  for(const e of ents())if(!e.end){e.end=now;touch(e)}
+  const closed=closeRunning(now);
   D.entries.push(touch({id:uid(),pid,tid,start:now,end:null,note:''}));
-  save();render();
+  save();render();askComment(closed);
 }
-function stop(){const now=Date.now();for(const e of ents())if(!e.end){e.end=now;touch(e)}save();render()}
+function stop(){const closed=closeRunning(Date.now());save();render();askComment(closed)}
+/* Pide qué se ha hecho en los tramos que se acaban de cerrar (si no tienen comentario).
+   Para las personas del equipo es obligatorio; para el administrador, opcional. */
+let cmQueue=[];
+function askComment(list){
+  cmQueue.push(...list.filter(e=>!(e.note||'').trim()&&e.end-e.start>=60e3));
+  if(!$('cdlg').open)nextComment();
+}
+function nextComment(){
+  const e=cmQueue.shift();if(!e)return;
+  const p=projById(e.pid),t=taskById(e.tid);
+  $('cinfo').innerHTML=`<span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b>${t?' › '+esc(t.name):''}${cliOf(p)?` <span class="cli">· ${esc(cliOf(p).name)}</span>`:''}<div class="mute small">${hm(e.start)} – ${hm(e.end)} · ${fmtH(e.end-e.start)}</div>`;
+  $('ctext').value='';$('cskip').classList.toggle('hidden',!isAdmin());$('cerr').textContent='';
+  $('cdlg').dataset.e=e.id;$('cdlg').showModal();setTimeout(()=>$('ctext').focus(),50);
+}
+
+$('csave').onclick=()=>{const e=findEnt($('cdlg').dataset.e),v=$('ctext').value.trim();
+  if(!v&&!isAdmin()){$('cerr').textContent='Escribe qué has hecho para poder guardar.';return}
+  if(e&&v){e.note=v;touch(e);save()}$('cdlg').close();render();nextComment()};
+$('cskip').onclick=()=>{$('cdlg').close();nextComment()};
+$('cdlg').addEventListener('cancel',ev=>{if(!isAdmin())ev.preventDefault()});
 
 /* ===== Navegación ===== */
 let view='timer';
@@ -377,7 +444,8 @@ function openEdit(e){
   if(e){$('eproj').value=e.pid;$('edate').value=dateIn(e.start);$('estart').value=hm(e.start);$('eend').value=e.end?hm(e.end):'';$('enote').value=e.note||''}
   else{$('eproj').value=ps[0]?.id||'';$('edate').value=dateIn(now);$('estart').value=hm(now-3600e3);$('eend').value=hm(now);$('enote').value=''}
   fillTasks(e?(taskById(e.tid)?e.tid:''):'');
-  $('dlgtitle').textContent=e?'Editar registro':'Añadir tiempo a mano';
+  const w=e?WHO.get(e)||'me':'me';
+  $('dlgtitle').textContent=(e?'Editar registro':'Añadir tiempo a mano')+(w!=='me'?' · '+whoName(w):'');$('eerr').textContent='';
   $('edel').classList.toggle('hidden',!e);
   $('ehint').textContent=e&&!e.end?'En marcha. Si pones una hora de fin, se parará.':'Si la hora de fin es menor que la de inicio, se entiende que acabó al día siguiente.';
   $('dlg').showModal();
@@ -392,11 +460,21 @@ $('esave').onclick=()=>{
   else if(!editing||editing.end){alert('Pon la hora de fin.');return}
   if(en&&en-st>24*3600e3){alert('Un registro no puede durar más de 24 horas.');return}
   if(!en&&st>Date.now()){alert('La hora de inicio no puede estar en el futuro.');return}
+  if(!isAdmin()&&en&&!$('enote').value.trim()){$('eerr').textContent='Escribe un comentario con lo que se hizo.';return}
   const e=editing||{id:uid()};
   Object.assign(e,{pid:$('eproj').value,tid:$('etask').value==='__new'?'':$('etask').value,start:st,end:en,note:$('enote').value.trim()});touch(e);
   if(!editing)D.entries.push(e);
   save();$('dlg').close();render();
 };
+
+/* ===== Selector de persona (solo administrador con equipo) ===== */
+function paintWho(){
+  const show=hasTeam();
+  if(show&&who!=='me'&&who!=='all'&&!team().some(p=>p.repo===who))who='me';
+  const html=`<option value="me">👤 ${esc(whoName('me'))}</option>`+team().map(p=>`<option value="${esc(p.repo)}">👤 ${esc(p.name)}</option>`).join('')+'<option value="all">👥 Todo el equipo</option>';
+  for(const el of document.querySelectorAll('.whosel')){el.innerHTML=html;el.value=show?who:'me';el.classList.toggle('hidden',!show)}
+}
+document.addEventListener('change',e=>{if(e.target.classList?.contains('whosel')){who=e.target.value;localStorage.setItem('mh_who',who);render()}});
 
 /* ===== Registros ===== */
 let logDays=14;
@@ -407,21 +485,22 @@ function renderLog(){
   $('logfilter').value=f;if($('logfilter').value!==f)$('logfilter').value='';
   const fv=$('logfilter').value,ok=e=>{if(!fv)return true;const p=projById(e.pid);
     return fv[0]==='p'?e.pid===fv.slice(2):(cliOf(p)?p.cid:'')===fv.slice(2)};
-  const list=ents().filter(ok).sort((a,b)=>b.start-a.start);
+  paintWho();
+  const list=viewEnts().filter(ok).sort((a,b)=>b.start-a.start),many=hasTeam()&&who==='all';
   const groups=new Map();for(const e of list){const k=dayStart(e.start);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(e)}
   const keys=[...groups.keys()];
   $('loglist').innerHTML=keys.length?keys.slice(0,logDays).map(k=>{
     const es=groups.get(k),tot=es.reduce((s,e)=>s+((e.end||Date.now())-e.start),0);
     return `<div class="day"><div class="dayh"><span>${cap(new Date(k).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><b>${fmtH(tot)}</b></div><div class="card" style="padding:0;overflow:hidden">${
       es.map(e=>{const p=projById(e.pid);return `<div class="ent" data-e="${e.id}"><span class="dot" style="background:${p.color}"></span>
-      <div class="t"><div><b>${esc(p.name)}</b>${taskById(e.tid)?' › '+esc(taskById(e.tid).name):''}${cliOf(p)?` <span class="cli small">· ${esc(cliOf(p).name)}</span>`:''}${e.note?' · <span class="mute">'+esc(e.note)+'</span>':''}</div><div class="mute small">${hm(e.start)} – ${e.end?hm(e.end):'en marcha'}</div></div>
+      <div class="t"><div>${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${taskById(e.tid)?' › '+esc(taskById(e.tid).name):''}${cliOf(p)?` <span class="cli small">· ${esc(cliOf(p).name)}</span>`:''}</div><div class="mute small">${hm(e.start)} – ${e.end?hm(e.end):'en marcha'}${e.note?' · '+esc(e.note):e.end?' · <span style="color:var(--red)">sin comentario</span>':''}</div></div>
       <span class="d">${e.end?fmtH(e.end-e.start):'⏺ '+clock(Date.now()-e.start)}</span></div>`}).join('')}</div></div>`}).join('')
     :'<div class="card mute">Todavía no hay registros.</div>';
   $('logmore').classList.toggle('hidden',keys.length<=logDays);
 }
 $('logfilter').onchange=()=>{logDays=14;renderLog()};
 $('logmore').onclick=()=>{logDays+=30;renderLog()};
-$('loglist').onclick=ev=>{const r=ev.target.closest('[data-e]');if(r)openEdit(D.entries.find(e=>e.id===r.dataset.e))};
+$('loglist').onclick=ev=>{const r=ev.target.closest('[data-e]');if(r)openEdit(findEnt(r.dataset.e))};
 
 /* ===== Informes ===== */
 const rp={type:'week',off:0,by:'proj'};
@@ -440,7 +519,7 @@ function buckets(a,b){
   return out;
 }
 function taskRows(p,a,b){
-  const m=new Map();for(const e of ents())if(e.pid===p.id){const v=overlap(e,a,b);if(v){const k=taskById(e.tid)?e.tid:'';m.set(k,(m.get(k)||0)+v)}}
+  const m=new Map();for(const e of viewEnts())if(e.pid===p.id){const v=overlap(e,a,b);if(v){const k=taskById(e.tid)?e.tid:'';m.set(k,(m.get(k)||0)+v)}}
   if(!m.size||(m.size===1&&m.has('')))return'';
   return [...m].sort((x,y)=>y[1]-x[1]).map(([k,v])=>`<div class="sub"><span>${k?esc(taskById(k).name):'Sin tarea'}</span><span>${fmtH(v)}</span></div>`).join('');
 }
@@ -448,13 +527,18 @@ function renderRep(){
   const{a,b,label}=period();
   $('rlabel').textContent=cap(label);
   for(const x of $('pertype').children)x.classList.toggle('on',x.dataset.t===rp.type);
-  const total=sumRange(null,a,b);$('rtotal').textContent=fmtH(total);
-  const ps=projs().map(p=>({p,t:sumRange(p.id,a,b)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t);
+  paintWho();const VE=viewEnts(),sr=(pid,x,y)=>sumRange(pid,x,y,VE);
+  const total=sr(null,a,b);$('rtotal').textContent=fmtH(total);
+  const ps=projs().map(p=>({p,t:sr(p.id,a,b)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t);
   const barRow=(color,name,t)=>`<div class="prow"><div class="row"><span class="dot" style="background:${color}"></span><span style="flex:1">${name}</span><b>${fmtH(t)}</b><span class="mute small" style="width:42px;text-align:right">${Math.round(t/total*100)}%</span></div><div class="bar"><i style="width:${t/total*100}%;background:${color}"></i></div></div>`;
   const cs=[...clis(),SIN].map(c=>({c,t:ps.filter(x=>(cliOf(x.p)?x.p.cid:'')===c.id).reduce((s,x)=>s+x.t,0)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t);
   $('rclicard').classList.toggle('hidden',!clis().length);$('rby').parentNode.classList.toggle('hidden',!clis().length);
   if(!clis().length)rp.by='proj';
   for(const x of $('rby').children)x.classList.toggle('on',x.dataset.b===rp.by);
+  const per=hasTeam()&&who==='all';$('rpercard').classList.toggle('hidden',!per);
+  if(per){const ws=['me',...team().map(p=>p.repo)].map(w=>({w,t:VE.filter(e=>WHO.get(e)===w).reduce((s,e)=>s+overlap(e,a,b),0)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t);
+    $('rper').innerHTML=ws.length?ws.map(({w,t},i)=>barRow(COLORS[i%COLORS.length],esc(whoName(w)),t)).join(''):'<div class="mute">Sin tiempo registrado en este periodo.</div>'}
+  renderDetail(VE,a,b,cs);
   $('rcli').innerHTML=cs.length?cs.map(({c,t})=>barRow(c.color,esc(c.name),t)).join(''):'<div class="mute">Sin tiempo registrado en este periodo.</div>';
   $('rproj').innerHTML=ps.length?ps.map(({p,t})=>`<div class="prow"><div class="row"><span class="dot" style="background:${p.color}"></span><span style="flex:1">${esc(p.name)}${cliOf(p)?` <span class="cli small">· ${esc(cliOf(p).name)}</span>`:''}</span><b>${fmtH(t)}</b><span class="mute small" style="width:42px;text-align:right">${Math.round(t/total*100)}%</span></div><div class="bar"><i style="width:${t/total*100}%;background:${p.color}"></i></div>${taskRows(p,a,b)}</div>`).join('')
     :'<div class="mute">Sin tiempo registrado en este periodo.</div>';
@@ -463,8 +547,8 @@ function renderRep(){
   if(!bk.length||!total){$('rchart').innerHTML='';return}
   const W=700,H=230,L=48,B=28,T=10,cw=(W-L)/bk.length,bw=Math.max(3,cw*.68);
   const vals=bk.map(([x,y])=>rp.by==='cli'
-    ?cs.map(({c})=>({c:c.color,v:ps.filter(o=>(cliOf(o.p)?o.p.cid:'')===c.id).reduce((s,o)=>s+sumRange(o.p.id,x,y),0)}))
-    :ps.map(({p})=>({c:p.color,v:sumRange(p.id,x,y)})));
+    ?cs.map(({c})=>({c:c.color,v:ps.filter(o=>(cliOf(o.p)?o.p.cid:'')===c.id).reduce((s,o)=>s+sr(o.p.id,x,y),0)}))
+    :ps.map(({p})=>({c:p.color,v:sr(p.id,x,y)})));
   const maxH=Math.max(1,...vals.map(v=>v.reduce((s,o)=>s+o.v,0)/3600e3));
   const step=maxH<=4?1:maxH<=10?2:maxH<=40?10:maxH<=100?25:maxH<=200?50:100,top=Math.ceil(maxH/step)*step;
   const y=h=>T+(H-T-B)*(1-h/top);
@@ -475,14 +559,27 @@ function renderRep(){
     if(bk.length<=12||i%3===0)s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${lab}</text>`});
   $('rchart').innerHTML=s+'</svg>';
 }
+/* Detalle por cliente: cada trabajo con fecha, persona, horas y comentario */
+function renderDetail(L,a,b,cs){
+  const sel=$('rdetcli'),cur=sel.value;
+  sel.innerHTML=cs.length?cs.map(({c})=>`<option value="${c.id}">${esc(c.name)}</option>`).join(''):'<option value="">—</option>';
+  sel.value=cs.some(x=>x.c.id===cur)?cur:(cs[0]?.c.id??'');
+  const cid=sel.value,many=hasTeam()&&who==='all';
+  const rows=L.filter(e=>overlap(e,a,b)>0&&(cliOf(projById(e.pid))?projById(e.pid).cid:'')===cid).sort((x,y)=>y.start-x.start);
+  $('rdet').innerHTML=!cs.length?'<div class="mute">Sin tiempo registrado en este periodo.</div>':rows.map(e=>{const p=projById(e.pid),t=taskById(e.tid);
+    return `<div class="det" data-e="${e.id}" style="cursor:pointer"><div class="row"><span style="flex:1"><span class="mute small">${new Date(e.start).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})} · ${hm(e.start)}</span> ${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${t?' › '+esc(t.name):''}</span><b class="small">${e.end?fmtH(e.end-e.start):'en marcha'}</b></div>
+      <div class="c${e.note?'':' nc'}">${e.note?esc(e.note):'Sin comentario'}</div></div>`}).join('');
+}
+$('rdetcli').onchange=()=>renderRep();
+$('rdet').onclick=ev=>{const r=ev.target.closest('[data-e]');if(r)openEdit(findEnt(r.dataset.e))};
 $('pertype').onclick=e=>{const t=e.target.dataset.t;if(t){rp.type=t;rp.off=0;renderRep()}};
 $('rby').onclick=e=>{const b=e.target.dataset.b;if(b){rp.by=b;renderRep()}};
 $('rprev').onclick=()=>{rp.off--;renderRep()};$('rnext').onclick=()=>{rp.off++;renderRep()};
 $('csvbtn').onclick=()=>{
   const{a,b,label}=period();
-  const rows=ents().filter(e=>overlap(e,a,b)>0).sort((x,y)=>x.start-y.start);
+  const rows=viewEnts().filter(e=>overlap(e,a,b)>0).sort((x,y)=>x.start-y.start);
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
-  const lines=['Fecha;Cliente;Proyecto;Tarea;Inicio;Fin;Horas;Nota',...rows.map(e=>[new Date(e.start).toLocaleDateString('es-ES'),q(cliOf(projById(e.pid))?.name||''),q(projById(e.pid).name),q(taskById(e.tid)?.name||''),hm(e.start),e.end?hm(e.end):'',(((e.end||Date.now())-e.start)/3600e3).toFixed(2).replace('.',','),q(e.note||'')].join(';'))];
+  const lines=['Fecha;Persona;Cliente;Proyecto;Tarea;Inicio;Fin;Horas;Comentario',...rows.map(e=>[new Date(e.start).toLocaleDateString('es-ES'),q(whoName(WHO.get(e)||'me')),q(cliOf(projById(e.pid))?.name||''),q(projById(e.pid).name),q(taskById(e.tid)?.name||''),hm(e.start),e.end?hm(e.end):'',(((e.end||Date.now())-e.start)/3600e3).toFixed(2).replace('.',','),q(e.note||'')].join(';'))];
   download('﻿'+lines.join('\r\n'),`horas-${label.replace(/[^\wáéíóúñ-]+/gi,'-')}.csv`,'text/csv');
 };
 function download(text,name,type){const u=URL.createObjectURL(new Blob([text],{type}));const l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
@@ -491,27 +588,27 @@ function download(text,name,type){const u=URL.createObjectURL(new Blob([text],{t
 const openTasks=new Set();
 function taskBox(p){
   const all=D.tasks.filter(t=>t.pid===p.id&&!t.deleted).sort((x,y)=>(x.done-y.done)||(x.updated-y.updated));
-  const tt=new Map();for(const e of ents())if(e.pid===p.id&&e.tid)tt.set(e.tid,(tt.get(e.tid)||0)+((e.end||Date.now())-e.start));
+  const tt=new Map();for(const e of (isAdmin()?viewEnts('all'):ents()))if(e.pid===p.id&&e.tid)tt.set(e.tid,(tt.get(e.tid)||0)+((e.end||Date.now())-e.start));
   const n=all.filter(t=>!t.done).length;
   return `<details class="tasks" data-p="${p.id}"${openTasks.has(p.id)?' open':''}><summary>Tareas${all.length?` (${n} pendiente${n===1?'':'s'}${all.length>n?`, ${all.length-n} hecha${all.length-n===1?'':'s'}`:''})`:''}</summary>
     ${all.map(t=>`<div class="task${t.done?' done':''}" data-t="${t.id}"><input type="checkbox" data-a="tdone"${t.done?' checked':''} title="Hecha"><input type="text" value="${esc(t.name)}" data-a="tname">
-      <span class="mute small" style="white-space:nowrap">${fmtH(tt.get(t.id)||0)}</span>${t.done||p.archived?'':'<button data-a="tgo" title="Empezar con esta tarea">▶</button>'}<button data-a="tdel" class="danger" title="Eliminar tarea">✕</button></div>`).join('')}
+      <span class="mute small" style="white-space:nowrap">${fmtH(tt.get(t.id)||0)}</span>${t.done||p.archived?'':'<button data-a="tgo" title="Empezar con esta tarea">▶</button>'}${isAdmin()?'<button data-a="tdel" class="danger" title="Eliminar tarea">✕</button>':''}</div>`).join('')}
     <div class="row" style="margin-top:6px;padding-left:6px"><input placeholder="Nueva tarea" data-a="tnew"><button data-a="tadd">＋</button></div></details>`;
 }
 function renderProj(){
-  const totals=new Map();for(const e of ents())totals.set(e.pid,(totals.get(e.pid)||0)+((e.end||Date.now())-e.start));
+  const totals=new Map();for(const e of (isAdmin()?viewEnts('all'):ents()))totals.set(e.pid,(totals.get(e.pid)||0)+((e.end||Date.now())-e.start));
   const hasC=clis().length;
   const row=p=>`<div class="prj" data-p="${p.id}">
     <div class="row"><input type="color" value="${p.color}" data-a="color"><input type="text" value="${esc(p.name)}" data-a="name"><span class="mute small" style="white-space:nowrap">${fmtH(totals.get(p.id)||0)}</span></div>
     <div class="row">${hasC?`<select data-a="cli" title="Cliente">${cliOpts(cliOf(p)?p.cid:'')}</select>`:'<span style="flex:1"></span>'}
-    <button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button></div>${taskBox(p)}</div>`;
+    ${isAdmin()?`<button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button>`:''}</div>${taskBox(p)}</div>`;
   const act=active(),arch=projs().filter(p=>p.archived);
   const grouped=ps=>{const gs=byClient(ps);return gs.length===1&&!gs[0].c.id?ps.map(row).join(''):gs.map(g=>`<div class="grp" style="margin-top:14px">${g.c.id?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)}</div>`+g.ps.map(row).join('')).join('')};
   $('projlist').innerHTML=grouped(act)||'<div class="mute">No hay proyectos activos.</div>';
   const nc=$('newpcli').value;$('newpcli').innerHTML=cliOpts(nc);$('newpcli').classList.toggle('hidden',!clis().length);
   const np=new Map();for(const x of active())if(cliOf(x))np.set(x.cid,(np.get(x.cid)||0)+1);
   $('clilist').innerHTML=clis().map(c=>`<div class="projrow" data-c="${c.id}"><input type="color" value="${c.color}" data-a="color"><input type="text" value="${esc(c.name)}" data-a="name">
-    <span class="mute small" style="white-space:nowrap">${np.get(c.id)||0} proy.</span><button data-a="del" class="danger" title="Eliminar">✕</button></div>`).join('')
+    <span class="mute small" style="white-space:nowrap">${np.get(c.id)||0} proy.</span>${isAdmin()?'<button data-a="del" class="danger" title="Eliminar">✕</button>':''}</div>`).join('')
     ||'<div class="mute small" style="margin-top:6px">Opcional: crea clientes para agrupar tus proyectos.</div>';
   $('archlist').innerHTML=grouped(arch);$('archcard').classList.toggle('hidden',!arch.length);
 }
@@ -534,7 +631,7 @@ for(const id of ['projlist','archlist']){
     if(t&&a==='tdel'){if(!confirm(`¿Eliminar la tarea "${t.name}"? El tiempo registrado se queda en el proyecto, como "Sin tarea".`))return;t.deleted=true;touch(t);save();renderProj();return}
     if(a==='arch'){const r=running();if(r&&r.pid===p.id&&!p.archived)stop();p.archived=!p.archived;touch(p);save();renderProj()}
     if(a==='del'){if(!confirm(`¿Eliminar "${p.name}" y todo su tiempo registrado? Si solo quieres quitarlo de la lista, mejor archívalo.`))return;
-      p.deleted=true;touch(p);for(const x of D.entries)if(x.pid===p.id&&!x.deleted){x.deleted=true;touch(x)}save();renderProj()}};
+      p.deleted=true;touch(p);for(const x of [D.entries,...Object.values(O).map(o=>o.entries||[])].flat())if(x.pid===p.id&&!x.deleted){x.deleted=true;touch(x)}save();renderProj()}};
 }
 
 const addC=()=>{if(newClient($('newcli').value)){$('newcli').value='';renderProj()}};
@@ -552,91 +649,151 @@ $('impfile').onchange=async()=>{const f=$('impfile').files[0];if(!f)return;
   try{const d=JSON.parse(await f.text());if(!Array.isArray(d.projects))throw 0;merge(d);save();render();alert('Copia cargada.')}catch(e){alert('Ese archivo no es una copia válida de Mis Horas.')}
   $('impfile').value=''};
 
-/* ===== Sincronización con GitHub ===== */
-const FILE='horas.json';
+/* ===== Sincronización con GitHub =====
+   Cada persona usa dos repositorios privados:
+   - S.repo   → horas.json con SUS horas (y, del administrador, la lista del equipo)
+   - S.common → comun.json con clientes, proyectos y tareas compartidos (vacío = trabaja solo, todo en horas.json)
+   El administrador además lee y corrige horas.json del repositorio de cada persona del equipo. */
 let S=(()=>{try{return JSON.parse(localStorage.getItem('mh_sync'))||{}}catch(e){return{}}})();
 if(!S.owner&&/\.github\.io$/.test(location.hostname))S.owner=location.hostname.split('.')[0];
 if(!S.repo)S.repo='horas-datos';
+if(S.common===undefined)S.common='';
+if(!S.role)S.role='admin';
 if(S.token&&!/^(github_pat_|ghp_)\w{20,}$/.test(S.token))S.token='';
+const saveS=()=>localStorage.setItem('mh_sync',JSON.stringify(S));
+const b64u=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const accessUrl=o=>location.origin+location.pathname+'#acceso='+b64u(o);
 /* Enlace de acceso: #acceso=<datos> configura la sincronización al abrir la página */
 (()=>{const m=location.hash.match(/acceso=([\w-]+)/);if(!m)return;
   try{const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));
-    if(j.o&&j.r&&j.t){S={owner:j.o,repo:j.r,token:j.t};localStorage.setItem('mh_sync',JSON.stringify(S))}}catch(e){}
+    if(j.o&&j.r&&j.t){S={owner:j.o,repo:j.r,token:j.t,common:j.c||'',role:j.u==='user'?'user':'admin',name:j.n||''};saveS()}}catch(e){}
   history.replaceState(null,'',location.pathname+location.search)})();
-let sha=null,pushT=null,busy=false,again=false;
+let pushT=null,busy=false,again=false;
+const SHA={},TEAMST={};
 const syncOn=()=>!!(S.owner&&S.repo&&S.token);
 const enc=s=>btoa(unescape(encodeURIComponent(s)));
 const dec=b=>decodeURIComponent(escape(atob(b.replace(/\s/g,''))));
-const canon=d=>JSON.stringify(KINDS.map(k=>(d[k]||[]).slice().sort((x,y)=>x.id<y.id?-1:1)));
-function merge(R){
-  for(const k of KINDS){
-    const m=new Map((D[k]||[]).map(x=>[x.id,x]));
-    for(const x of R[k]||[]){const l=m.get(x.id);if(!l||(x.updated||0)>(l.updated||0))m.set(x.id,x)}
-    D[k]=[...m.values()];
+const canonK=(d,kinds)=>JSON.stringify(kinds.map(k=>(d&&d[k]||[]).slice().sort((x,y)=>x.id<y.id?-1:1)));
+function mergeInto(T,R,kinds){
+  for(const k of kinds){if(!Array.isArray(R[k]))continue;
+    const m=new Map((T[k]||[]).map(x=>[x.id,x]));
+    for(const x of R[k]){const l=m.get(x.id);if(!l||(x.updated||0)>(l.updated||0))m.set(x.id,x)}
+    T[k]=[...m.values()];
   }
 }
+const merge=R=>mergeInto(D,R,KINDS);
+function stores(){
+  const L=[];
+  if(S.common)L.push({repo:S.common,file:'comun.json',kinds:['clients','projects','tasks'],tgt:()=>D,main:true});
+  L.push({repo:S.repo,file:'horas.json',kinds:S.common?['people','entries']:KINDS,tgt:()=>D,main:true,mine:true});
+  if(isAdmin())for(const p of team())if(p.repo&&p.repo!==S.repo&&p.repo!==S.common)
+    L.push({repo:p.repo,file:'horas.json',kinds:['entries'],tgt:()=>O[p.repo]||(O[p.repo]={entries:[]}),person:p});
+  return L;
+}
 function status(t,ok){$('syncdot').textContent=t;$('ghstatus').textContent=t;$('ghstatus').style.color=ok===false?'var(--red)':''}
-function gh(method,body){
-  return fetch(`https://api.github.com/repos/${encodeURIComponent(S.owner)}/${encodeURIComponent(S.repo)}/contents/${FILE}`,
-    {method,cache:'no-store',headers:{Authorization:'Bearer '+S.token,Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body)});
-}
-function errMsg(r){return r.status===401?'El token no es válido o ha caducado':r.status===404||r.status===403?'No encuentro el repositorio o el token no tiene permiso de escritura':'GitHub respondió '+r.status}
-async function pull(){
-  const r=await gh('GET');
-  if(r.status===404){const t=await fetch(`https://api.github.com/repos/${encodeURIComponent(S.owner)}/${encodeURIComponent(S.repo)}`,{headers:{Authorization:'Bearer '+S.token}});if(!t.ok)throw new Error(errMsg(t));sha=null;return null}
-  if(!r.ok)throw new Error(errMsg(r));
-  const j=await r.json();sha=j.sha;let c=j.content;
+const api=(path,opt={})=>fetch('https://api.github.com/repos/'+encodeURIComponent(S.owner)+'/'+path,{cache:'no-store',...opt,headers:{Authorization:'Bearer '+S.token,Accept:'application/vnd.github+json'}});
+function errMsg(r,repo){return r.status===401?'El token no es válido o ha caducado':r.status===404||r.status===403?`No puedo abrir el repositorio "${repo}": no existe o el token no tiene acceso a él`:'GitHub respondió '+r.status}
+async function pullStore(st){
+  const r=await api(encodeURIComponent(st.repo)+'/contents/'+st.file);
+  if(r.status===404){const t=await api(encodeURIComponent(st.repo));if(!t.ok)throw new Error(errMsg(t,st.repo));SHA[st.repo]=null;return null}
+  if(!r.ok)throw new Error(errMsg(r,st.repo));
+  const j=await r.json();SHA[st.repo]=j.sha;let c=j.content;
   if(!c&&j.git_url){const b=await fetch(j.git_url,{cache:'no-store',headers:{Authorization:'Bearer '+S.token}});c=(await b.json()).content}
-  const R=JSON.parse(dec(c));merge(R);return R;
+  const R=JSON.parse(dec(c));
+  /* En los archivos propios se aceptan todos los tipos (así se migran los datos antiguos de horas.json) */
+  mergeInto(st.tgt(),R,st.tgt()===D?KINDS:st.kinds);return R;
 }
-async function push(){
-  const body={message:'Mis Horas: '+new Date().toLocaleString('es-ES'),content:enc(JSON.stringify(D))};if(sha)body.sha=sha;
-  const r=await gh('PUT',body);
+async function pushStore(st){
+  const T=st.tgt(),out={};for(const k of st.kinds)out[k]=T[k]||[];
+  const body={message:'Mis Horas: '+new Date().toLocaleString('es-ES'),content:enc(JSON.stringify(out))};if(SHA[st.repo])body.sha=SHA[st.repo];
+  const r=await api(encodeURIComponent(st.repo)+'/contents/'+st.file,{method:'PUT',body:JSON.stringify(body)});
   if(r.status===409||r.status===422)return false;
-  if(!r.ok)throw new Error(errMsg(r));
-  sha=(await r.json()).content.sha;return true;
+  if(!r.ok)throw new Error(errMsg(r,st.repo));
+  SHA[st.repo]=(await r.json()).content.sha;return true;
 }
+const needsPush=(st,R)=>!R||canonK(R,st.kinds)!==canonK(st.tgt(),st.kinds)||Object.keys(R).some(k=>!st.kinds.includes(k)&&Array.isArray(R[k])&&R[k].length);
 async function sync(){
   if(!syncOn())return;
   if(busy){again=true;return}
-  busy=true;status('Sincronizando…');
+  busy=true;status('Sincronizando…');let err=null;
   try{
-    for(let i=0;i<3;i++){
-      const R=await pull();
-      try{localStorage.setItem('mh_data',JSON.stringify(D))}catch(e){}
-      if(R&&canon(R)===canon(D))break;
-      if(await push())break;
-    }
-    status('✓ Sincronizado '+hm(Date.now()));if(!$('dlg').open&&!document.activeElement?.matches('input,select,textarea'))render();
-  }catch(e){status('⚠ '+(e.message||'Sin conexión'),false)}
+    const L=stores(),R={},bad=new Set();
+    /* 1º se traen todos los archivos; después se sube lo que haya cambiado. Así nunca se pierde nada al reorganizar. */
+    for(const st of L){try{R[st.repo]=await pullStore(st);if(st.person)TEAMST[st.repo]='ok'}
+      catch(e){if(st.person){TEAMST[st.repo]=e.message;bad.add(st.repo)}else throw e}}
+    saveLocal();
+    for(const st of L){if(bad.has(st.repo))continue;
+      try{let r=R[st.repo];
+        for(let i=0;i<3&&needsPush(st,r);i++){if(await pushStore(st))break;r=await pullStore(st)}
+      }catch(e){if(st.person)TEAMST[st.repo]=e.message;else throw e}}
+    saveLocal();
+    const tb=team().filter(p=>TEAMST[p.repo]&&TEAMST[p.repo]!=='ok').length;
+    status(tb?`✓ Sincronizado ${hm(Date.now())} · ⚠ ${tb} persona${tb>1?'s':''} sin acceso (ver Ajustes)`:'✓ Sincronizado '+hm(Date.now()),tb?false:undefined);
+    if(!$('dlg').open&&!$('cdlg').open&&!document.activeElement?.matches('input,select,textarea'))render();
+  }catch(e){status('⚠ '+(e.message||'Sin conexión'),false);saveLocal();if(!$('dlg').open&&!$('cdlg').open&&!document.activeElement?.matches('input,select,textarea'))render()}
   busy=false;if(again){again=false;sync()}
 }
 function schedulePush(){if(!syncOn())return;clearTimeout(pushT);status('Cambios sin sincronizar…');pushT=setTimeout(sync,1200)}
 addEventListener('pagehide',()=>{if(pushT){clearTimeout(pushT);pushT=null;sync()}});
-function renderSet(){$('ghowner').value=S.owner||'';$('ghrepo').value=S.repo||'';$('ghtoken').value=S.token||'';if(!syncOn())status('Sin sincronizar (solo en este dispositivo)')}
-/* Lo que escribes se guarda al momento, por si el móvil recarga la página al cambiar de app */
-for(const id of ['ghowner','ghrepo','ghtoken']){const el=$(id);const rw=()=>el.removeAttribute('readonly');el.addEventListener('focus',rw);el.addEventListener('pointerdown',rw)}
+
+/* ===== Ajustes de sincronización ===== */
+const FIELDS=['ghowner','ghrepo','ghcommon','ghtoken'];
+function renderSet(){
+  $('ghowner').value=S.owner||'';$('ghrepo').value=S.repo||'';$('ghcommon').value=S.common||'';$('ghtoken').value=S.token||'';
+  $('roleline').innerHTML=isAdmin()?'Este dispositivo es de <b>administrador</b>: ve y corrige las horas de todo el equipo.':`Conectado como <b>${esc(S.name||'usuario')}</b>: solo ves tus horas.`;
+  $('teamcard').classList.toggle('hidden',!isAdmin());renderTeam();
+  if(!syncOn())status('Sin sincronizar (solo en este dispositivo)');
+}
+for(const id of FIELDS){const el=$(id);const rw=()=>el.removeAttribute('readonly');el.addEventListener('focus',rw);el.addEventListener('pointerdown',rw)}
 const tokOk=t=>/^(github_pat_|ghp_)\w{20,}$/.test(t);
-const readSet=()=>({owner:$('ghowner').value.trim(),repo:$('ghrepo').value.trim().replace(/^.*\//,''),token:$('ghtoken').value.replace(/\s/g,'')});
-for(const id of ['ghowner','ghrepo','ghtoken'])$(id).oninput=()=>{S=readSet();localStorage.setItem('mh_sync',JSON.stringify(S))};
+const clean=v=>v.trim().replace(/^.*\//,'');
+const readSet=()=>({...S,owner:$('ghowner').value.trim(),repo:clean($('ghrepo').value),common:clean($('ghcommon').value),token:$('ghtoken').value.replace(/\s/g,'')});
+for(const id of FIELDS)$(id).oninput=()=>{S=readSet();saveS()};
 $('ghcopy').onclick=async()=>{const t=$('ghtoken').value.trim();if(!t){status('No hay token que copiar.',false);return}
   try{await navigator.clipboard.writeText(t);status('Token copiado. Guárdalo en un sitio seguro.')}
   catch(e){$('ghtoken').select();try{document.execCommand('copy');status('Token copiado. Guárdalo en un sitio seguro.')}catch(x){status('No he podido copiarlo: selecciónalo y cópialo a mano.',false)}}};
-$('ghlink').onclick=async()=>{S=readSet();if(!syncOn()||!tokOk(S.token)){status('Primero pon un token válido (empieza por github_pat_) y pulsa Guardar y sincronizar.',false);return}
-  const code=btoa(unescape(encodeURIComponent(JSON.stringify({o:S.owner,r:S.repo,t:S.token})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  const url=location.origin+location.pathname+'#acceso='+code;
-  try{await navigator.clipboard.writeText(url);status('Enlace copiado. Pégalo en la barra de direcciones y guárdalo como marcador (estrella ☆).')}
-  catch(e){prompt('Copia este enlace y guárdalo como marcador:',url)}};
+async function copyLink(url,okMsg,where=status){
+  try{await navigator.clipboard.writeText(url);where(okMsg)}catch(e){prompt('Copia este enlace:',url)}}
+$('ghlink').onclick=()=>{S=readSet();if(!syncOn()||!tokOk(S.token)){status('Primero pon un token válido (empieza por github_pat_) y pulsa Guardar y sincronizar.',false);return}
+  copyLink(accessUrl({o:S.owner,r:S.repo,t:S.token,c:S.common,u:S.role,n:S.name||''}),'Enlace copiado. Pégalo en la barra de direcciones y guárdalo como marcador (estrella ☆).')};
 $('ghshow').onclick=()=>$('ghtoken').classList.toggle('mask');
 $('ghpaste').onclick=async()=>{try{const t=(await navigator.clipboard.readText()).replace(/\s/g,'');
   if(!t){status('El portapapeles está vacío.',false);return}$('ghtoken').value=t;$('ghtoken').oninput();
-  status(t.startsWith('github_pat_')||t.startsWith('ghp_')?'Token pegado ('+t.length+' caracteres). Pulsa Guardar y sincronizar.':'Lo pegado no parece un token de GitHub (debería empezar por github_pat_).',!!t.match(/^(github_pat_|ghp_)/))}
+  status(tokOk(t)?'Token pegado ('+t.length+' caracteres). Pulsa Guardar y sincronizar.':'Lo pegado no parece un token de GitHub (debería empezar por github_pat_).',tokOk(t)?undefined:false)}
   catch(e){status('No he podido leer el portapapeles. Mantén pulsado el campo y elige Pegar.',false)}};
 $('ghsave').onclick=()=>{S=readSet();
   if(S.token&&!tokOk(S.token)){status('Eso no es un token de GitHub: tiene '+S.token.length+' caracteres y debería empezar por github_pat_ y tener unos 90. Pulsa 👁, bórralo y pega el token.',false);return}
   if(!syncOn()){status('Falta '+[!S.owner&&'el usuario',!S.repo&&'el repositorio',!S.token&&'el token'].filter(Boolean).join(' y ')+'.',false);return}
-  localStorage.setItem('mh_sync',JSON.stringify(S));sha=null;sync()};
-$('ghoff').onclick=()=>{if(!confirm('¿Dejar de sincronizar este dispositivo? Tus datos se quedan aquí y en GitHub.'))return;S={owner:S.owner,repo:S.repo};localStorage.setItem('mh_sync',JSON.stringify(S));renderSet()};
+  if(S.common&&S.common===S.repo){status('El repositorio común tiene que ser distinto del de tus horas.',false);return}
+  saveS();for(const k in SHA)delete SHA[k];sync()};
+$('ghoff').onclick=()=>{if(!confirm('¿Dejar de sincronizar este dispositivo? Tus datos se quedan aquí y en GitHub.'))return;S={owner:S.owner,repo:S.repo,common:S.common,role:S.role,name:S.name};saveS();renderSet()};
+
+/* ===== Equipo (administrador) ===== */
+const slug=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+function renderTeam(){
+  $('teamlist').innerHTML=team().map(p=>{const st=TEAMST[p.repo];
+    return `<div class="projrow" data-m="${p.id}" style="flex-wrap:wrap"><span style="flex:1;min-width:140px"><b>${esc(p.name)}</b> <span class="mute small">· ${esc(p.repo)}</span><br>
+      <span class="small" style="color:${!st?'var(--mute)':st==='ok'?'var(--ok)':'var(--red)'}">${!st?'Pendiente de sincronizar':st==='ok'?'✓ Conectado':'⚠ '+esc(st)}</span></span>
+      <button data-a="link">🔗 Enlace para ${esc(p.name)}</button><button data-a="del" class="danger" title="Quitar">✕</button></div>`}).join('')
+    ||'<div class="mute small">Todavía no hay nadie más. Añade a una persona abajo.</div>';
+}
+$('tname').oninput=()=>{if(!$('trepo').dataset.touched)$('trepo').value=$('tname').value.trim()?'horas-'+slug($('tname').value):''};
+$('trepo').oninput=()=>{$('trepo').dataset.touched='1'};
+const tmsg=(t,ok)=>{$('tstatus').textContent=t;$('tstatus').style.color=ok===false?'var(--red)':''};
+$('tadd').onclick=()=>{const name=$('tname').value.trim(),repo=clean($('trepo').value);
+  if(!name||!repo){tmsg('Pon el nombre y el repositorio de esa persona.',false);return}
+  if([S.repo,S.common].includes(repo)||team().some(p=>p.repo===repo)){tmsg('Ese repositorio ya se usa para otra cosa: cada persona necesita uno propio.',false);return}
+  D.people.push(touch({id:uid(),name,repo}));$('tname').value='';$('trepo').value='';delete $('trepo').dataset.touched;
+  save();renderTeam();tmsg(`Añadida. Crea en GitHub el repositorio privado "${repo}", da acceso a él a tu token y pulsa "🔗 Enlace para ${name}".`)};
+$('teamlist').onclick=e=>{const a=e.target.dataset.a,p=D.people.find(x=>x.id===e.target.closest('[data-m]')?.dataset.m);if(!p||!a)return;
+  if(a==='del'){if(!confirm(`¿Quitar a ${p.name} del equipo? Sus horas siguen guardadas en "${p.repo}"; solo dejarás de verlas aquí.`))return;p.deleted=true;touch(p);save();renderSet();return}
+  if(a==='link'){
+    if(!S.common){tmsg('Primero rellena arriba el "Repositorio común" (p. ej. horas-comun) y pulsa Guardar y sincronizar: es donde se comparten clientes y proyectos.',false);return}
+    const t=(prompt(`Pega el token que has creado para ${p.name}.\nDebe tener acceso SOLO a "${S.common}" y "${p.repo}" (Contents: Read and write).`)||'').replace(/\s/g,'');
+    if(!t)return;if(!tokOk(t)){tmsg('Eso no parece un token de GitHub (debe empezar por github_pat_).',false);return}
+    if(t===S.token){tmsg('Ese es tu token: crea uno distinto para esa persona, con acceso solo a su repositorio y al común.',false);return}
+    copyLink(accessUrl({o:S.owner,r:p.repo,t,c:S.common,u:'user',n:p.name}),`Enlace para ${p.name} copiado. Envíaselo por un medio privado (WhatsApp, correo). Al abrirlo quedará conectado y solo verá sus horas.`,tmsg)}};
+
 /* Traer cambios de otros dispositivos: al volver a la ventana y cada minuto mientras está abierta */
 window.addEventListener('focus',()=>{if(!pushT)sync()});
 setInterval(()=>{if(document.visibilityState==='visible'&&!pushT)sync()},60e3);
