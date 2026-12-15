@@ -190,9 +190,9 @@ ol.small li{margin:4px 0}
   <div class="card">
     <div class="h2"><h2>🔄 Sincronizar móvil y ordenador</h2></div>
     <div class="small mute">Tus horas se guardan en el archivo <code>horas.json</code> de un repositorio de GitHub. Así todos tus dispositivos ven lo mismo.</div>
-    <label>Usuario de GitHub</label><input id="ghowner" placeholder="Escribe tu usuario" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <label>Repositorio donde guardar los datos</label><input id="ghrepo" placeholder="Escribe el nombre del repositorio" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <label>Token de acceso</label><div class="row tokrow"><input id="ghtoken" type="text" class="mask" name="mh-token-x" placeholder="Pega aquí el token" autocomplete="off" data-lpignore="true" data-1p-ignore autocapitalize="off" spellcheck="false"><button id="ghpaste">📋 Pegar</button><button id="ghcopy" title="Copiar el token">⧉ Copiar</button><button id="ghshow" title="Mostrar">👁</button></div>
+    <label>Usuario de GitHub</label><input id="ghowner" readonly placeholder="Escribe tu usuario" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label>Repositorio donde guardar los datos</label><input id="ghrepo" readonly placeholder="Escribe el nombre del repositorio" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label>Token de acceso</label><div class="row tokrow"><input id="ghtoken" type="text" class="mask" name="mh-token-x" readonly placeholder="Pega aquí el token" autocomplete="off" data-lpignore="true" data-1p-ignore autocapitalize="off" spellcheck="false"><button id="ghpaste">📋 Pegar</button><button id="ghcopy" title="Copiar el token">⧉ Copiar</button><button id="ghshow" title="Mostrar">👁</button></div>
     <div class="acts"><button id="ghoff" class="danger">Desconectar</button><span class="sp"></span><button class="pri" id="ghsave">Guardar y sincronizar</button></div>
     <div id="ghstatus" class="small" style="margin-top:8px"></div>
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
@@ -557,6 +557,7 @@ const FILE='horas.json';
 let S=(()=>{try{return JSON.parse(localStorage.getItem('mh_sync'))||{}}catch(e){return{}}})();
 if(!S.owner&&/\.github\.io$/.test(location.hostname))S.owner=location.hostname.split('.')[0];
 if(!S.repo)S.repo='horas-datos';
+if(S.token&&!/^(github_pat_|ghp_)\w{20,}$/.test(S.token))S.token='';
 /* Enlace de acceso: #acceso=<datos> configura la sincronización al abrir la página */
 (()=>{const m=location.hash.match(/acceso=([\w-]+)/);if(!m)return;
   try{const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));
@@ -614,12 +615,14 @@ function schedulePush(){if(!syncOn())return;clearTimeout(pushT);status('Cambios 
 addEventListener('pagehide',()=>{if(pushT){clearTimeout(pushT);pushT=null;sync()}});
 function renderSet(){$('ghowner').value=S.owner||'';$('ghrepo').value=S.repo||'';$('ghtoken').value=S.token||'';if(!syncOn())status('Sin sincronizar (solo en este dispositivo)')}
 /* Lo que escribes se guarda al momento, por si el móvil recarga la página al cambiar de app */
+for(const id of ['ghowner','ghrepo','ghtoken']){const el=$(id);const rw=()=>el.removeAttribute('readonly');el.addEventListener('focus',rw);el.addEventListener('pointerdown',rw)}
+const tokOk=t=>/^(github_pat_|ghp_)\w{20,}$/.test(t);
 const readSet=()=>({owner:$('ghowner').value.trim(),repo:$('ghrepo').value.trim().replace(/^.*\//,''),token:$('ghtoken').value.replace(/\s/g,'')});
 for(const id of ['ghowner','ghrepo','ghtoken'])$(id).oninput=()=>{S=readSet();localStorage.setItem('mh_sync',JSON.stringify(S))};
 $('ghcopy').onclick=async()=>{const t=$('ghtoken').value.trim();if(!t){status('No hay token que copiar.',false);return}
   try{await navigator.clipboard.writeText(t);status('Token copiado. Guárdalo en un sitio seguro.')}
   catch(e){$('ghtoken').select();try{document.execCommand('copy');status('Token copiado. Guárdalo en un sitio seguro.')}catch(x){status('No he podido copiarlo: selecciónalo y cópialo a mano.',false)}}};
-$('ghlink').onclick=async()=>{S=readSet();if(!syncOn()){status('Primero rellena usuario, repositorio y token.',false);return}
+$('ghlink').onclick=async()=>{S=readSet();if(!syncOn()||!tokOk(S.token)){status('Primero pon un token válido (empieza por github_pat_) y pulsa Guardar y sincronizar.',false);return}
   const code=btoa(unescape(encodeURIComponent(JSON.stringify({o:S.owner,r:S.repo,t:S.token})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const url=location.origin+location.pathname+'#acceso='+code;
   try{await navigator.clipboard.writeText(url);status('Enlace copiado. Pégalo en la barra de direcciones y guárdalo como marcador (estrella ☆).')}
@@ -630,6 +633,7 @@ $('ghpaste').onclick=async()=>{try{const t=(await navigator.clipboard.readText()
   status(t.startsWith('github_pat_')||t.startsWith('ghp_')?'Token pegado ('+t.length+' caracteres). Pulsa Guardar y sincronizar.':'Lo pegado no parece un token de GitHub (debería empezar por github_pat_).',!!t.match(/^(github_pat_|ghp_)/))}
   catch(e){status('No he podido leer el portapapeles. Mantén pulsado el campo y elige Pegar.',false)}};
 $('ghsave').onclick=()=>{S=readSet();
+  if(S.token&&!tokOk(S.token)){status('Eso no es un token de GitHub: tiene '+S.token.length+' caracteres y debería empezar por github_pat_ y tener unos 90. Pulsa 👁, bórralo y pega el token.',false);return}
   if(!syncOn()){status('Falta '+[!S.owner&&'el usuario',!S.repo&&'el repositorio',!S.token&&'el token'].filter(Boolean).join(' y ')+'.',false);return}
   localStorage.setItem('mh_sync',JSON.stringify(S));sha=null;sync()};
 $('ghoff').onclick=()=>{if(!confirm('¿Dejar de sincronizar este dispositivo? Tus datos se quedan aquí y en GitHub.'))return;S={owner:S.owner,repo:S.repo};localStorage.setItem('mh_sync',JSON.stringify(S));renderSet()};
