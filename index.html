@@ -681,8 +681,14 @@ const accessUrl=o=>location.origin+location.pathname+'#acceso='+b64u(o);
 /* Enlace de acceso: #acceso=<datos> configura la sincronización al abrir la página */
 (()=>{const m=location.hash.match(/acceso=([\w-]+)/);if(!m)return;
   try{const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));
-    if(j.o&&j.r&&j.t){S={owner:j.o,repo:j.r,token:j.t,common:j.c||'',role:j.u==='user'?'user':'admin',name:j.n||''};saveS()}}catch(e){}
+    if(j.o&&j.r&&j.t){const prev=[S.owner,S.repo,S.role].join('|');
+      S={owner:j.o,repo:j.r,token:j.t,common:j.c||'',role:j.u==='user'?'user':'admin',name:j.n||''};saveS();
+      /* Si el enlace es de otra persona, se borra lo que hubiera en este navegador: solo se usarán sus datos de GitHub */
+      if([S.owner,S.repo,S.role].join('|')!==prev){for(const k of ['mh_data','mh_others','mh_who'])localStorage.removeItem(k);
+        D={clients:[],projects:[],tasks:[],people:[],entries:[]};O={};who='me'}}}catch(e){}
   history.replaceState(null,'',location.pathname+location.search)})();
+/* Si se pega un enlace de acceso con la app ya abierta, recargar para aplicarlo */
+addEventListener('hashchange',()=>{if(/acceso=/.test(location.hash))location.reload()});
 let pushT=null,busy=false,again=false;
 const SHA={},TEAMST={};
 const syncOn=()=>!!(S.owner&&S.repo&&S.token);
@@ -700,7 +706,7 @@ const merge=R=>mergeInto(D,R,KINDS);
 function stores(){
   const L=[];
   if(S.common)L.push({repo:S.common,file:'comun.json',kinds:['clients','projects','tasks'],tgt:()=>D,main:true});
-  L.push({repo:S.repo,file:'horas.json',kinds:S.common?['people','entries']:KINDS,tgt:()=>D,main:true,mine:true});
+  L.push({repo:S.repo,file:'horas.json',kinds:S.common?(isAdmin()?['people','entries']:['entries']):KINDS,tgt:()=>D,main:true,mine:true});
   if(isAdmin())for(const p of team())if(p.repo&&p.repo!==S.repo&&p.repo!==S.common)
     L.push({repo:p.repo,file:'horas.json',kinds:['entries'],tgt:()=>O[p.repo]||(O[p.repo]={entries:[]}),person:p});
   return L;
@@ -716,7 +722,7 @@ async function pullStore(st){
   if(!c&&j.git_url){const b=await fetch(j.git_url,{cache:'no-store',headers:{Authorization:'Bearer '+S.token}});c=(await b.json()).content}
   const R=JSON.parse(dec(c));
   /* En los archivos propios se aceptan todos los tipos (así se migran los datos antiguos de horas.json) */
-  mergeInto(st.tgt(),R,st.tgt()===D?KINDS:st.kinds);return R;
+  mergeInto(st.tgt(),JSON.parse(JSON.stringify(R)),st.tgt()===D?KINDS:st.kinds);return R;
 }
 async function pushStore(st){
   const T=st.tgt(),out={};for(const k of st.kinds)out[k]=T[k]||[];
@@ -732,10 +738,16 @@ async function sync(){
   if(busy){again=true;return}
   busy=true;status('Sincronizando…');let err=null;
   try{
-    const L=stores(),R={},bad=new Set();
-    /* 1º se traen todos los archivos; después se sube lo que haya cambiado. Así nunca se pierde nada al reorganizar. */
-    for(const st of L){try{R[st.repo]=await pullStore(st);if(st.person)TEAMST[st.repo]='ok'}
-      catch(e){if(st.person){TEAMST[st.repo]=e.message;bad.add(st.repo)}else throw e}}
+    const R={},bad=new Set();
+    /* 1º se traen todos los archivos; después se sube lo que haya cambiado. Así nunca se pierde nada al reorganizar.
+       Los repositorios del equipo se calculan después de traer los propios (la lista del equipo está en ellos). */
+    const L=stores().filter(st=>!st.person);
+    for(const st of L)R[st.repo]=await pullStore(st);
+    for(const st of stores().filter(st=>st.person)){L.push(st);
+      try{R[st.repo]=await pullStore(st);TEAMST[st.repo]='ok'}catch(e){TEAMST[st.repo]=e.message;bad.add(st.repo)}}
+    if(!isAdmin())D.people=[];
+    if(isAdmin()){const mineIds=new Set(D.entries.map(e=>e.id));
+      for(const p of team())for(const e of O[p.repo]?.entries||[])if(mineIds.has(e.id)&&!e.deleted){e.deleted=true;touch(e)}}
     saveLocal();
     for(const st of L){if(bad.has(st.repo))continue;
       try{let r=R[st.repo];
