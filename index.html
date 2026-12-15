@@ -237,6 +237,21 @@ ol.small li{margin:4px 0}
 </section>
 </main>
 
+<!-- ===== Enlace para una persona del equipo ===== -->
+<dialog id="ldlg">
+  <h3 style="margin:0 0 6px" id="ltitle">Enlace</h3>
+  <div class="small mute" id="lhelp"></div>
+  <label>Token de esa persona</label>
+  <div class="row"><input id="ltok" type="text" class="mask" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega aquí su token (github_pat_…)"><button id="lpaste">📋 Pegar</button></div>
+  <div class="small" id="lerr" style="color:var(--red);margin-top:6px"></div>
+  <div id="lout" class="hidden">
+    <label>Enlace para enviar</label>
+    <textarea id="lurl" rows="4" readonly style="font-size:12px;word-break:break-all"></textarea>
+    <div class="small" id="lok" style="color:var(--ok);margin-top:4px"></div>
+  </div>
+  <div class="acts"><button id="lclose">Cerrar</button><span class="sp"></span><button id="lcopy" class="hidden">⧉ Copiar enlace</button><button class="pri" id="lmake">Crear enlace</button></div>
+</dialog>
+
 <!-- ===== Comentario al parar ===== -->
 <dialog id="cdlg">
   <h3 style="margin:0 0 8px">¿Qué has hecho?</h3>
@@ -789,10 +804,23 @@ $('teamlist').onclick=e=>{const a=e.target.dataset.a,p=D.people.find(x=>x.id===e
   if(a==='del'){if(!confirm(`¿Quitar a ${p.name} del equipo? Sus horas siguen guardadas en "${p.repo}"; solo dejarás de verlas aquí.`))return;p.deleted=true;touch(p);save();renderSet();return}
   if(a==='link'){
     if(!S.common){tmsg('Primero rellena arriba el "Repositorio común" (p. ej. horas-comun) y pulsa Guardar y sincronizar: es donde se comparten clientes y proyectos.',false);return}
-    const t=(prompt(`Pega el token que has creado para ${p.name}.\nDebe tener acceso SOLO a "${S.common}" y "${p.repo}" (Contents: Read and write).`)||'').replace(/\s/g,'');
-    if(!t)return;if(!tokOk(t)){tmsg('Eso no parece un token de GitHub (debe empezar por github_pat_).',false);return}
-    if(t===S.token){tmsg('Ese es tu token: crea uno distinto para esa persona, con acceso solo a su repositorio y al común.',false);return}
-    copyLink(accessUrl({o:S.owner,r:p.repo,t,c:S.common,u:'user',n:p.name}),`Enlace para ${p.name} copiado. Envíaselo por un medio privado (WhatsApp, correo). Al abrirlo quedará conectado y solo verá sus horas.`,tmsg)}};
+    openLinkDlg(p)}};
+let linkFor=null;
+function openLinkDlg(p){linkFor=p;
+  $('ltitle').textContent='Enlace para '+p.name;
+  $('lhelp').innerHTML=`Pega el token que creaste para ${esc(p.name)}, con acceso <b>solo</b> a <b>${esc(S.common)}</b> y <b>${esc(p.repo)}</b> (Contents: Read and write).`;
+  $('ltok').value='';$('lerr').textContent='';$('lout').classList.add('hidden');$('lcopy').classList.add('hidden');$('lmake').classList.remove('hidden');
+  $('ldlg').showModal();setTimeout(()=>$('ltok').focus(),50)}
+$('lpaste').onclick=async()=>{try{$('ltok').value=(await navigator.clipboard.readText()).replace(/\s/g,'')}catch(e){$('lerr').textContent='No he podido leer el portapapeles: haz clic en el campo y pulsa Ctrl+V.'}};
+$('lmake').onclick=()=>{const t=$('ltok').value.replace(/\s/g,'');
+  if(!tokOk(t)){$('lerr').textContent=`Eso no parece un token de GitHub: tiene ${t.length} caracteres y debe empezar por github_pat_.`;return}
+  if(t===S.token){$('lerr').textContent='Ese es tu token: crea uno distinto para esta persona, con acceso solo a su repositorio y al común.';return}
+  $('lerr').textContent='';$('lurl').value=accessUrl({o:S.owner,r:linkFor.repo,t,c:S.common,u:'user',n:linkFor.name});
+  $('lout').classList.remove('hidden');$('lmake').classList.add('hidden');$('lcopy').classList.remove('hidden');$('lok').textContent='';$('lcopy').click()};
+$('lcopy').onclick=async()=>{const ok=`✓ Copiado. Envíaselo a ${linkFor.name} por WhatsApp o correo. Al abrirlo quedará conectado y solo verá sus horas.`;
+  try{await navigator.clipboard.writeText($('lurl').value);$('lok').textContent=ok}
+  catch(e){$('lurl').select();try{document.execCommand('copy');$('lok').textContent=ok}catch(x){$('lok').textContent='Selecciona el enlace y cópialo con Ctrl+C.'}}};
+$('lclose').onclick=()=>$('ldlg').close();
 
 /* Traer cambios de otros dispositivos: al volver a la ventana y cada minuto mientras está abierta */
 window.addEventListener('focus',()=>{if(!pushT)sync()});
