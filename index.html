@@ -105,6 +105,10 @@ textarea{resize:vertical;font:inherit}
 .det .nc{color:var(--red);font-style:italic}
 .kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:45vh;overflow:auto}
 .kgrid button{white-space:normal;text-align:left;border-left:4px solid var(--c)}
+.share{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.share button{padding:3px 10px;font-size:13px;border-radius:14px}
+.share button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.share button:disabled{opacity:.75;cursor:default}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .acts .sp{flex:1}
@@ -334,7 +338,10 @@ const cliOpts=(sel,none='Sin cliente')=>`<option value="">${none}</option>`+clis
 const projOpts=ps=>{const gs=byClient(ps);return gs.length===1&&!gs[0].c.id?gs[0].ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(''):
   gs.map(g=>`<optgroup label="${esc(g.c.name)}">${g.ps.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</optgroup>`).join('')};
 const projs=()=>D.projects.filter(p=>!p.deleted);
-const active=()=>projs().filter(p=>!p.archived);
+/* Qué proyectos ve cada persona: el administrador, todos; el resto, los marcados para "Todos" o para él, y los que creó */
+const vis=p=>isAdmin()||!!p.all||(p.who||[]).includes(S.repo)||p.by===S.repo;
+const visProjs=()=>projs().filter(vis);
+const active=()=>visProjs().filter(p=>!p.archived);
 const ents=()=>D.entries.filter(e=>!e.deleted&&projById(e.pid));
 const projById=id=>D.projects.find(p=>p.id===id&&!p.deleted);
 const running=()=>ents().find(e=>!e.end);
@@ -371,13 +378,13 @@ function newProject(name,cid=''){
   const used=new Set(projs().map(p=>p.color));
   const color=COLORS.find(c=>!used.has(c))||COLORS[projs().length%COLORS.length];
   const multi=cid==='__multi';
-  const p=touch({id:uid(),name,color,cid:multi?'':cid,multi,archived:false});
+  const p=touch({id:uid(),name,color,cid:multi?'':cid,multi,archived:false,...(isAdmin()?{}:{by:S.repo,who:[S.repo]})});
   D.projects.push(p);save();return p;
 }
 function newClient(name){
   name=name.trim();if(!name)return null;
   const used=new Set(clis().map(c=>c.color));
-  const c=touch({id:uid(),name,color:COLORS.find(x=>!used.has(x))||COLORS[clis().length%COLORS.length]});
+  const c=touch({id:uid(),name,color:COLORS.find(x=>!used.has(x))||COLORS[clis().length%COLORS.length],...(isAdmin()?{}:{by:S.repo})});
   D.clients.push(c);save();return c;
 }
 function closeRunning(now){const closed=[];for(const e of ents())if(!e.end){e.end=now;touch(e);closed.push(e)}return closed}
@@ -492,7 +499,7 @@ let editing=null;
 function openEdit(e){
   if(!projs().length){alert('Primero crea un proyecto.');return}
   editing=e;
-  const ps=e?projs().filter(p=>!p.archived||p.id===e.pid):active();
+  const ps=e?projs().filter(p=>(vis(p)&&!p.archived)||p.id===e.pid):active();
   $('eproj').innerHTML=projOpts(ps);
   const fillTasks=sel=>{const pid=$('eproj').value;$('etask').innerHTML=taskOpts(pid,sel)+'<option value="__new">＋ Nueva tarea…</option>';$('etask').value=sel||''};
   const fillCli=sel=>{const m=isMulti(projById($('eproj').value));$('eclibox').classList.toggle('hidden',!m);if(m)$('ecli').innerHTML=cliOpts(cliById(sel)?sel:'','— Elige el cliente —')};
@@ -541,7 +548,7 @@ let logDays=14;
 function renderLog(){
   const f=$('logfilter').value;
   $('logfilter').innerHTML='<option value="">Todo</option>'+(clis().length?'<optgroup label="Clientes">'+clis().map(c=>`<option value="c:${c.id}">${esc(c.name)}</option>`).join('')+'<option value="c:">Sin cliente</option></optgroup>':'')
-    +'<optgroup label="Proyectos">'+projs().map(p=>`<option value="p:${p.id}">${esc(p.name)}${p.archived?' (archivado)':''}</option>`).join('')+'</optgroup>';
+    +'<optgroup label="Proyectos">'+projs().filter(p=>vis(p)||ents().some(e=>e.pid===p.id)).map(p=>`<option value="p:${p.id}">${esc(p.name)}${p.archived?' (archivado)':''}</option>`).join('')+'</optgroup>';
   $('logfilter').value=f;if($('logfilter').value!==f)$('logfilter').value='';
   const fv=$('logfilter').value,ok=e=>{if(!fv)return true;const p=projById(e.pid);
     return fv[0]==='p'?e.pid===fv.slice(2):entCid(e)===fv.slice(2)};
@@ -655,19 +662,27 @@ function taskBox(p){
       <span class="mute small" style="white-space:nowrap">${fmtH(tt.get(t.id)||0)}</span>${t.done||p.archived?'':'<button data-a="tgo" title="Empezar con esta tarea">▶</button>'}${isAdmin()?'<button data-a="tdel" class="danger" title="Eliminar tarea">✕</button>':''}</div>`).join('')}
     <div class="row" style="margin-top:6px;padding-left:6px"><input placeholder="Nueva tarea" data-a="tnew"><button data-a="tadd">＋</button></div></details>`;
 }
+function shareRow(p){
+  if(!hasTeam())return'';
+  const by=team().find(m=>m.repo===p.by);
+  return `<div class="share"><span class="mute small">Lo ven:</span><button data-a="share" data-w="all" class="${p.all?'on':''}">👥 Todos</button>`+
+    team().map(m=>`<button data-a="share" data-w="${esc(m.repo)}" class="${p.all||(p.who||[]).includes(m.repo)||p.by===m.repo?'on':''}"${p.all||p.by===m.repo?' disabled':''}>${esc(m.name)}${p.by===m.repo?' (lo creó)':''}</button>`).join('')+
+    (!p.all&&!(p.who||[]).length&&!by?'<span class="small mute">solo tú</span>':'')+'</div>';
+}
 function renderProj(){
   const totals=new Map();for(const e of (isAdmin()?viewEnts('all'):ents()))totals.set(e.pid,(totals.get(e.pid)||0)+((e.end||Date.now())-e.start));
   const hasC=clis().length;
   const row=p=>`<div class="prj" data-p="${p.id}">
     <div class="row"><input type="color" value="${p.color}" data-a="color"><input type="text" value="${esc(p.name)}" data-a="name"><span class="mute small" style="white-space:nowrap">${fmtH(totals.get(p.id)||0)}</span></div>
     <div class="row">${hasC?`<select data-a="cli" title="Cliente">${projCliOpts(p)}</select>`:'<span style="flex:1"></span>'}
-    ${isAdmin()?`<button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button>`:''}</div>${taskBox(p)}</div>`;
-  const act=active(),arch=projs().filter(p=>p.archived);
+    ${isAdmin()?`<button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button>`:''}</div>${shareRow(p)}${taskBox(p)}</div>`;
+  const act=active(),arch=visProjs().filter(p=>p.archived);
   const grouped=ps=>{const gs=byClient(ps);return gs.length===1&&!gs[0].c.id?ps.map(row).join(''):gs.map(g=>`<div class="grp" style="margin-top:14px">${g.c.id?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)}</div>`+g.ps.map(row).join('')).join('')};
   $('projlist').innerHTML=grouped(act)||'<div class="mute">No hay proyectos activos.</div>';
   const nc=$('newpcli').value;$('newpcli').innerHTML=cliOpts(nc)+'<option value="__multi">🔀 Varios clientes (se elige en cada registro)</option>';$('newpcli').value=nc;$('newpcli').classList.toggle('hidden',!clis().length);
   const np=new Map();for(const x of active())if(cliOf(x))np.set(x.cid,(np.get(x.cid)||0)+1);
-  $('clilist').innerHTML=clis().map(c=>`<div class="projrow" data-c="${c.id}"><input type="color" value="${c.color}" data-a="color"><input type="text" value="${esc(c.name)}" data-a="name">
+  const myCli=new Set([...active().map(p=>p.cid),...ents().map(e=>entCid(e))]);
+  $('clilist').innerHTML=clis().filter(c=>isAdmin()||c.by===S.repo||myCli.has(c.id)).map(c=>`<div class="projrow" data-c="${c.id}"><input type="color" value="${c.color}" data-a="color"><input type="text" value="${esc(c.name)}" data-a="name">
     <span class="mute small" style="white-space:nowrap">${np.get(c.id)||0} proy.</span>${isAdmin()?'<button data-a="del" class="danger" title="Eliminar">✕</button>':''}</div>`).join('')
     ||'<div class="mute small" style="margin-top:6px">Opcional: crea clientes para agrupar tus proyectos.</div>';
   $('archlist').innerHTML=grouped(arch);$('archcard').classList.toggle('hidden',!arch.length);
@@ -689,6 +704,9 @@ for(const id of ['projlist','archlist']){
     if(a==='tadd'){const inp=e.target.previousElementSibling;if(newTask(p.id,inp.value)){openTasks.add(p.id);renderProj();const box=document.querySelector(`#${id} details[data-p="${p.id}"] [data-a=tnew]`);if(box)box.focus()}return}
     if(t&&a==='tgo'){start(p.id,t.id);$('tabs').querySelector('[data-v=timer]').click();return}
     if(t&&a==='tdel'){if(!confirm(`¿Eliminar la tarea "${t.name}"? El tiempo registrado se queda en el proyecto, como "Sin tarea".`))return;t.deleted=true;touch(t);save();renderProj();return}
+    if(a==='share'){const w=e.target.dataset.w;
+      if(w==='all')p.all=!p.all;else{const l=new Set(p.who||[]);l.has(w)?l.delete(w):l.add(w);p.who=[...l]}
+      touch(p);save();renderProj();return}
     if(a==='arch'){const r=running();if(r&&r.pid===p.id&&!p.archived)stop();p.archived=!p.archived;touch(p);save();renderProj()}
     if(a==='del'){if(!confirm(`¿Eliminar "${p.name}" y todo su tiempo registrado? Si solo quieres quitarlo de la lista, mejor archívalo.`))return;
       p.deleted=true;touch(p);for(const x of [D.entries,...Object.values(O).map(o=>o.entries||[])].flat())if(x.pid===p.id&&!x.deleted){x.deleted=true;touch(x)}save();renderProj()}};
