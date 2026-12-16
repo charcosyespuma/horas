@@ -57,8 +57,19 @@ nav#tabs button{display:flex;align-items:center;gap:12px;width:100%;background:n
 nav#tabs button svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 nav#tabs button:hover{background:var(--card2);color:var(--tx)}
 nav#tabs button.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
-main{margin-left:var(--side);padding:28px 32px 48px;max-width:calc(var(--side) + 1000px)}
-main>section{max-width:1000px}
+main{margin-left:var(--side);padding:28px 40px 56px}
+main>section{max-width:1040px;margin:0 auto}
+main>#v-timer{max-width:1480px}
+main>#v-rep,main>#v-an{max-width:1280px}
+/* Pantallas anchas: cronómetro fijo a la izquierda, proyectos a la derecha */
+@media (min-width:1180px){
+  #v-timer:not(.hidden){display:grid;grid-template-columns:minmax(360px,440px) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 24px;align-items:start}
+  #v-timer>#now{position:sticky;top:28px;grid-column:1;grid-row:1}
+  #v-timer>.card:not(#now){grid-column:2;grid-row:1 / span 2}
+  #v-timer>.row{grid-column:1;grid-row:2}
+  #v-timer #clock{font-size:76px}
+  #v-timer .addrow{flex-wrap:wrap}#v-timer .addrow>input{flex:1 1 100%}#v-timer .addrow select{flex:1 1 auto}
+}
 
 @media (max-width:860px){
   header{position:sticky;top:0;inset:auto;width:auto;border-right:0;border-bottom:1px solid var(--line);flex-direction:row;background:var(--card)}
@@ -153,6 +164,11 @@ label.chk input{margin-top:1px}
 #stopbtn:hover{background:color-mix(in srgb,var(--live) 88%,#000)}
 #warn{color:var(--warn);font-size:13.5px;margin-top:12px}
 #plist .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.pgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px 18px;align-items:start}
+.pgroup .grp{margin:0 2px 10px}
+#plist .pgroup .pgrid{grid-template-columns:1fr;gap:8px}
+#now.idle{padding:24px 22px}
+#now.idle #clock{margin:10px 0 4px}
 .pbtn{white-space:normal;text-align:left;padding:13px 14px 12px;border-radius:var(--r2);display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);position:relative;overflow:hidden}
 .pbtn::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
 .pbtn:hover{border-color:var(--c);background:var(--card)}
@@ -194,7 +210,7 @@ svg text{fill:var(--faint);font:13px var(--font)}
 .tiles div{background:var(--card2);border:1px solid var(--line);border-radius:var(--r2);padding:12px 14px}
 .tiles span{display:block;font-size:12.5px;color:var(--mute)}
 .tiles b{font:700 24px/1.2 var(--display);letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.anfil{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.anfil select{width:auto;flex:1 1 160px;max-width:100%}
+.anfil{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-top:12px}.anfil select{width:100%}
 .anfil select.on{border-color:var(--acc);background-color:var(--acc-soft);color:var(--acc);font-weight:600}
 .antab{width:100%;border-collapse:collapse;font-size:14px}
 .antab th{font-size:12.5px;color:var(--mute);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line2);cursor:pointer;white-space:nowrap;user-select:none}
@@ -710,7 +726,7 @@ function renderTimer(){
   const gs=byClient(list),plain=gs.length===1&&!gs[0].c.id;
   $('plist').innerHTML=!list.length?'<div class="mute">Crea tu primer proyecto aquí abajo.</div>':
     plain?`<div class="pgrid">${list.map(btn).join('')}</div>`:
-    gs.map(g=>`<div class="grp">${g.c.id?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)}</div><div class="pgrid">${g.ps.map(btn).join('')}</div>`).join('');
+    `<div class="pgroups">${gs.map(g=>`<div class="pgroup"><div class="grp">${g.c.id&&g.c.id!=='__multi'?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)}</div><div class="pgrid">${g.ps.map(btn).join('')}</div></div>`).join('')}</div>`;
   const qc=$('quickcli').value;$('quickcli').innerHTML=cliOpts(qc)+'<option value="__multi">🔀 Varios clientes</option>';$('quickcli').value=qc;$('quickcli').classList.toggle('hidden',!clis().length);
   $('note').value=r?r.note||'':'';
   if(r)$('nowtask').innerHTML=taskOpts(r.pid,r.tid||'')+'<option value="__new">＋ Nueva tarea…</option>';
