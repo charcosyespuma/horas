@@ -109,6 +109,28 @@ textarea{resize:vertical;font:inherit}
 .share button{padding:3px 10px;font-size:13px;border-radius:14px}
 .share button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .share button:disabled{opacity:.75;cursor:default}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:6px 11px;font-size:14px;border-radius:16px;white-space:normal}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+label.chk{display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px;cursor:pointer}
+label.chk input{width:18px;height:18px;flex:none;accent-color:var(--acc)}
+#nowfic{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;margin:4px 0}
+#nowfic select{width:auto;max-width:48%}
+.fic{color:var(--mute);margin-top:2px}
+.fin{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-top:1px solid var(--line)}.fin:first-child{border-top:0}
+.fin .n{font-weight:600}.fin .m{font-weight:700;text-align:right}.fin .d{grid-column:1/-1;font-size:13px;color:var(--mute)}
+.neg{color:var(--red)!important}.pos{color:var(--ok)!important}
+.clifin{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:0 0 10px 44px;font-size:13px;color:var(--mute)}
+.clifin input:not([type=checkbox]){width:70px;padding:4px 6px;display:inline-block}.clifin select{width:auto;padding:4px 6px;display:inline-block}
+.projrow+.clifin{margin-top:-4px}
+.anfil{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.anfil select{width:auto;flex:1 1 150px;max-width:100%}.anfil select.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.tiles div{background:var(--card2);border-radius:10px;padding:10px 12px}
+.tiles span{display:block;font-size:12px;color:var(--mute)}.tiles b{font-size:20px}
+.antab{width:100%;border-collapse:collapse;font-size:14px}.antab th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none}
+.antab td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}.antab .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.antab tr.g{cursor:pointer}.antab tr.g:hover{background:var(--card2)}.antab tr.sub2 td{background:var(--card2);font-size:13px}.antab tr.sub2 td:first-child{padding-left:30px}
+.antab .nm{display:flex;align-items:center;gap:6px;min-width:150px}.antab .car{width:12px;color:var(--mute);transition:transform .15s}.antab tr.open .car{transform:rotate(90deg)}
+.antab .flt{padding:1px 6px;font-size:12px;margin-left:auto;opacity:.6}.antab .flt:hover{opacity:1}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .acts .sp{flex:1}
@@ -125,6 +147,7 @@ ol.small li{margin:4px 0}
     <button data-v="log">Registros</button>
     <button data-v="rep">Informes</button>
     <button data-v="proj">Proyectos</button>
+    <button data-v="an">🔎 Análisis</button>
     <button data-v="set">Ajustes</button>
   </nav>
 </header>
@@ -135,6 +158,7 @@ ol.small li{margin:4px 0}
     <div id="nowproj"></div>
     <select id="nowcli" class="hidden" title="Cliente"></select>
     <select id="nowtask" class="hidden" title="Tarea"></select>
+    <div id="nowfic" class="hidden"><select id="nowkind" title="Tipo de asistencia"></select><select id="nowcat" title="Tipo de avería"></select><label class="chk"><input type="checkbox" id="nowcon"> Contrato</label></div>
     <div id="clock">00:00:00</div>
     <input id="note" placeholder="Comentario: ¿qué estás haciendo?">
     <button id="stopbtn">■ Parar</button>
@@ -179,10 +203,26 @@ ol.small li{margin:4px 0}
     <div class="row small mute" style="margin-bottom:6px">Colores del gráfico: <span class="seg" id="rby"><button data-b="proj" class="on">Proyecto</button><button data-b="cli">Cliente</button></span></div>
     <div id="rchart"></div>
   </div>
+  <div class="card hidden" id="rfincard"><div class="h2"><h2>💶 Rentabilidad por cliente</h2><span class="small mute">Todo el equipo · solo lo ves tú</span></div><div id="rfin"></div></div>
+  <div class="card hidden" id="rsatcard"><div class="h2"><h2>🛠️ Asistencia técnica</h2><span class="small mute" id="rsatn"></span></div><div id="rsat"></div></div>
   <div class="card hidden" id="rpercard"><div class="h2"><h2>Por persona</h2></div><div id="rper"></div></div>
   <div class="card" id="rclicard"><div class="h2"><h2>Por cliente</h2></div><div id="rcli"></div></div>
   <div class="card"><div class="h2"><h2>Por proyecto</h2></div><div id="rproj"></div></div>
   <div class="card"><div class="h2"><h2>Detalle por cliente</h2><select id="rdetcli" style="width:auto;max-width:55%"></select></div><div id="rdet"></div></div>
+</section>
+
+<!-- ===== Análisis ===== -->
+<section id="v-an" class="hidden">
+  <div class="card">
+    <div class="per" id="anpre"><button data-p="mes">Este mes</button><button data-p="mesant">Mes pasado</button><button data-p="30">Últimos 30 días</button><button data-p="ano">Este año</button><button data-p="todo">Todo</button><button data-p="custom">📅 Fechas…</button></div>
+    <div class="row hidden" id="anrange" style="margin-top:10px"><input type="date" id="anfrom"><span class="mute">a</span><input type="date" id="anto"></div>
+    <div id="anfil" class="anfil"></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap"><span class="small mute">Agrupar por</span><select id="ang1" style="flex:1 1 140px"></select><span class="small mute">y desglosar por</span><select id="ang2" style="flex:1 1 140px"></select></div>
+  </div>
+  <div class="card"><div id="antot" class="tiles"></div>
+    <div style="overflow-x:auto;margin-top:12px"><table id="antab" class="antab"></table></div>
+    <div class="small mute" style="margin-top:8px">Pulsa una fila para desglosarla, 🔍 para filtrar por ella y los títulos de columna para ordenar.</div></div>
+  <div class="card"><div class="h2"><h2>Registros</h2><span class="small mute" id="anlistn"></span></div><div id="anlist"></div></div>
 </section>
 
 <!-- ===== Proyectos ===== -->
@@ -224,6 +264,21 @@ ol.small li{margin:4px 0}
         <li>En <i>Permissions</i> → <b>Contents</b>: <b>Read and write</b>. Genera el token y pégalo aquí. Hay que pegarlo una vez en cada dispositivo.</li>
       </ol>
     </details>
+  </div>
+  <div class="card hidden" id="ficcard">
+    <div class="h2"><h2>📋 Ficha de asistencia</h2></div>
+    <div class="small mute">Opciones que se eligen en cada asistencia. Una por línea. Las ve todo el equipo.</div>
+    <div class="row" style="align-items:flex-start;flex-wrap:wrap;margin-top:8px">
+      <div style="flex:1 1 220px"><label>Tipos de asistencia</label><textarea id="ltipos" rows="5"></textarea></div>
+      <div style="flex:1 1 220px"><label>Tipos de avería</label><textarea id="laverias" rows="5"></textarea></div>
+    </div>
+    <div class="acts" style="margin-top:8px"><span class="sp"></span><button class="pri" id="lsave">Guardar listas</button></div>
+  </div>
+  <div class="card hidden" id="moneycard">
+    <div class="h2"><h2>💶 Precios y costes</h2></div>
+    <div class="small mute">Solo los ves tú: se guardan en tu repositorio privado. La cuota y el precio de cada cliente se ponen en Proyectos → Clientes.</div>
+    <label>Precio por hora general (proyectos y asistencias sin contrato)</label><div class="row"><input id="mrate" inputmode="decimal" placeholder="Ej.: 60"><span class="mute">€/h</span></div>
+    <label>Coste por hora de cada persona (opcional, para ver el margen)</label><div id="mcosts"></div>
   </div>
   <div class="card" id="teamcard">
     <div class="h2"><h2>👥 Equipo</h2></div>
@@ -269,10 +324,22 @@ ol.small li{margin:4px 0}
   <div class="acts"><button id="kcancel">Cancelar</button></div>
 </dialog>
 
+<!-- ===== Ficha de asistencia ===== -->
+<dialog id="fdlg">
+  <h3 style="margin:0 0 4px">Nueva asistencia</h3>
+  <div id="ftitle" class="mute" style="margin-bottom:10px"></div>
+  <label>Tipo de asistencia</label><div id="fkind" class="chips"></div>
+  <label>Tipo de avería <span class="mute">(puedes dejarlo para el final)</span></label><div id="fcat" class="chips"></div>
+  <label class="chk" style="margin-top:12px"><input type="checkbox" id="fcontract"> El cliente tiene contrato (no se cobra por horas)</label>
+  <div class="small" id="ferr" style="color:var(--red);margin-top:6px"></div>
+  <div class="acts"><button id="fcancel">Cancelar</button><span class="sp"></span><button class="pri" id="fgo">▶ Empezar</button></div>
+</dialog>
+
 <!-- ===== Comentario al parar ===== -->
 <dialog id="cdlg">
   <h3 style="margin:0 0 8px">¿Qué has hecho?</h3>
   <div id="cinfo" style="margin-bottom:6px"></div>
+  <div id="ccatbox" class="hidden" style="margin-bottom:8px"><select id="ccat"></select></div>
   <textarea id="ctext" rows="4" placeholder="Describe brevemente el trabajo realizado"></textarea>
   <div class="small" id="cerr" style="color:var(--red)"></div>
   <div class="acts"><button id="cskip">Omitir</button><span class="sp"></span><button class="pri" id="csave">Guardar comentario</button></div>
@@ -284,6 +351,8 @@ ol.small li{margin:4px 0}
   <label>Proyecto</label><select id="eproj"></select>
   <div id="eclibox" class="hidden"><label>Cliente</label><select id="ecli"></select></div>
   <div id="etaskbox"><label>Tarea</label><select id="etask"></select></div>
+  <div id="eficbox" class="hidden"><div class="row"><div style="flex:1"><label>Tipo de asistencia</label><select id="ekind"></select></div><div style="flex:1"><label>Tipo de avería</label><select id="ecat"></select></div></div>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="econ"> El cliente tiene contrato (no se cobra por horas)</label></div>
   <label>Fecha</label><input type="date" id="edate">
   <div class="row">
     <div style="flex:1"><label>Inicio</label><input type="time" id="estart"></div>
@@ -314,7 +383,26 @@ const touch=o=>{o.updated=Date.now();return o};
 if(!Array.isArray(D.clients))D.clients=[];
 if(!Array.isArray(D.tasks))D.tasks=[];
 if(!Array.isArray(D.people))D.people=[];
-const KINDS=['clients','projects','tasks','people','entries'];
+if(!Array.isArray(D.lists))D.lists=[];
+if(!Array.isArray(D.finance))D.finance=[];
+const KINDS=['clients','projects','tasks','lists','people','finance','entries'];
+/* ----- Ficha de asistencia ----- */
+const DEF_LISTS={tipos:['Telefónica','Remota (conexión a distancia)','Visita a domicilio','En taller / oficina'],
+  averias:['Hardware','Sistema operativo','Ofimática','Red e internet','Impresoras y periféricos','Correo electrónico','Software de gestión','Copias de seguridad','Virus y seguridad','Otros']};
+const listOf=k=>(D.lists.find(l=>l.id===k&&!l.deleted)?.items)||DEF_LISTS[k];
+const hasFicha=p=>!!(p&&p.ficha);
+const KICON=t=>/tel/i.test(t)?'📞':/remot/i.test(t)?'🖥️':/domic|visita/i.test(t)?'🚗':/taller|oficina/i.test(t)?'🏢':'🛠️';
+function fichaTags(e,small=true){
+  if(!hasFicha(projById(e.pid)))return'';
+  const t=[];if(e.kind)t.push(KICON(e.kind)+' '+esc(e.kind));t.push(e.cat?esc(e.cat):'<span style="color:var(--red)">sin avería</span>');
+  t.push(e.contract?'<span style="color:var(--ok)">con contrato</span>':'sin contrato');
+  return `<div class="${small?'small ':''}fic">${t.join(' · ')}</div>`;
+}
+/* ----- Importes (solo administrador, en su repositorio privado) ----- */
+const fin=id=>D.finance.find(f=>f.id===id&&!f.deleted);
+function setFin(id,vals){let f=fin(id);if(!f){f={id};D.finance.push(f)}Object.assign(f,vals);touch(f);save()}
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:null};
+const eur=n=>(n||0).toLocaleString('es-ES',{style:'currency',currency:'EUR',maximumFractionDigits:0});
 const taskById=id=>id&&D.tasks.find(t=>t.id===id&&!t.deleted);
 const tasksOf=(pid,keep)=>D.tasks.filter(t=>t.pid===pid&&!t.deleted&&(!t.done||t.id===keep));
 const taskOpts=(pid,sel)=>'<option value="">Sin tarea</option>'+tasksOf(pid,sel).map(t=>`<option value="${t.id}"${t.id===sel?' selected':''}>${esc(t.name)}</option>`).join('');
@@ -388,14 +476,15 @@ function newClient(name){
   D.clients.push(c);save();return c;
 }
 function closeRunning(now){const closed=[];for(const e of ents())if(!e.end){e.end=now;touch(e);closed.push(e)}return closed}
-function start(pid,tid='',cid){
+function start(pid,tid='',cid,fx){
   const p=projById(pid);
   if(isMulti(p)&&cid===undefined){pickClient(p,c=>start(pid,tid,c));return}
   if(!isMulti(p))cid='';
+  if(hasFicha(p)&&fx===undefined){askFicha(p,cid,f=>start(pid,tid,cid,f));return}
   const now=Date.now(),r=running();
   if(r&&r.pid===pid&&(r.tid||'')===tid&&(r.cid||'')===cid)return;
   const closed=closeRunning(now);
-  D.entries.push(touch({id:uid(),pid,tid,cid,start:now,end:null,note:''}));
+  D.entries.push(touch({id:uid(),pid,tid,cid,start:now,end:null,note:'',...(hasFicha(p)?{kind:fx.kind||'',cat:fx.cat||'',contract:!!fx.contract}:{})}));
   save();render();askComment(closed);
 }
 function stop(){const closed=closeRunning(Date.now());save();render();askComment(closed)}
@@ -412,24 +501,42 @@ const kAdd=()=>{const c=newClient($('knew').value);if(!c)return;$('kdlg').close(
 $('kadd').onclick=kAdd;$('knew').onkeydown=e=>{if(e.key==='Enter')kAdd()};
 $('kcancel').onclick=()=>$('kdlg').close();
 
+/* Ficha de asistencia al empezar: tipo (obligatorio), avería (se puede dejar para el final) y contrato */
+let ficCb=null,ficSel={};
+const chips=(id,items,sel)=>$(id).innerHTML=items.map(x=>`<button data-v="${esc(x)}" class="${x===sel?'on':''}">${id==='#fkind'.slice(1)?KICON(x)+' ':''}${esc(x)}</button>`).join('');
+function askFicha(p,cid,cb){ficCb=cb;
+  const c=cliById(cid||p.cid);ficSel={kind:'',cat:'',contract:!!(c&&c.contract)};
+  $('ftitle').innerHTML=`<span class="dot" style="background:${p.color}"></span> ${esc(p.name)}${cliTag(c)}`;
+  chips('fkind',listOf('tipos'),'');chips('fcat',listOf('averias'),'');
+  $('fcontract').checked=ficSel.contract;$('ferr').textContent='';$('fdlg').showModal()}
+for(const id of ['fkind','fcat'])$(id).onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;
+  const k=id==='fkind'?'kind':'cat';ficSel[k]=ficSel[k]===b.dataset.v?'':b.dataset.v;
+  for(const x of $(id).children)x.classList.toggle('on',x.dataset.v===ficSel[k])};
+$('fgo').onclick=()=>{if(!ficSel.kind){$('ferr').textContent='Elige el tipo de asistencia.';return}
+  ficSel.contract=$('fcontract').checked;$('fdlg').close();ficCb&&ficCb({...ficSel})};
+$('fcancel').onclick=()=>$('fdlg').close();
+
 /* Pide qué se ha hecho en los tramos que se acaban de cerrar (si no tienen comentario).
    Para las personas del equipo es obligatorio; para el administrador, opcional. */
 let cmQueue=[];
 function askComment(list){
-  cmQueue.push(...list.filter(e=>!(e.note||'').trim()&&e.end-e.start>=60e3));
+  cmQueue.push(...list.filter(e=>(!(e.note||'').trim()||(hasFicha(projById(e.pid))&&!e.cat))&&e.end-e.start>=60e3));
   if(!$('cdlg').open)nextComment();
 }
 function nextComment(){
   const e=cmQueue.shift();if(!e)return;
   const p=projById(e.pid),t=taskById(e.tid);
   $('cinfo').innerHTML=`<span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b>${t?' › '+esc(t.name):''}${cliTag(entCli(e))}<div class="mute small">${hm(e.start)} – ${hm(e.end)} · ${fmtH(e.end-e.start)}</div>`;
-  $('ctext').value='';$('cskip').classList.toggle('hidden',!isAdmin());$('cerr').textContent='';
+  $('ctext').value=e.note||'';$('cskip').classList.toggle('hidden',!isAdmin());$('cerr').textContent='';
+  const fc=hasFicha(p);$('ccatbox').classList.toggle('hidden',!fc);
+  if(fc)$('ccat').innerHTML='<option value="">— Elige el tipo de avería —</option>'+listOf('averias').map(x=>`<option${x===e.cat?' selected':''}>${esc(x)}</option>`).join('');
   $('cdlg').dataset.e=e.id;$('cdlg').showModal();setTimeout(()=>$('ctext').focus(),50);
 }
 
-$('csave').onclick=()=>{const e=findEnt($('cdlg').dataset.e),v=$('ctext').value.trim();
+$('csave').onclick=()=>{const e=findEnt($('cdlg').dataset.e),v=$('ctext').value.trim(),fc=e&&hasFicha(projById(e.pid)),cat=$('ccat').value;
   if(!v&&!isAdmin()){$('cerr').textContent='Escribe qué has hecho para poder guardar.';return}
-  if(e&&v){e.note=v;touch(e);save()}$('cdlg').close();render();nextComment()};
+  if(fc&&!cat&&!isAdmin()){$('cerr').textContent='Elige el tipo de avería.';return}
+  if(e&&(v||(fc&&cat))){if(v)e.note=v;if(fc&&cat)e.cat=cat;touch(e);save()}$('cdlg').close();render();nextComment()};
 $('cskip').onclick=()=>{$('cdlg').close();nextComment()};
 $('cdlg').addEventListener('cancel',ev=>{if(!isAdmin())ev.preventDefault()});
 
@@ -437,7 +544,7 @@ $('cdlg').addEventListener('cancel',ev=>{if(!isAdmin())ev.preventDefault()});
 let view='timer';
 $('tabs').onclick=e=>{const v=e.target.dataset.v;if(!v)return;view=v;
   for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.v===v);
-  for(const s of ['timer','log','rep','proj','set'])$('v-'+s).classList.toggle('hidden',s!==v);
+  for(const s of ['timer','log','rep','an','proj','set'])$('v-'+s).classList.toggle('hidden',s!==v);
   render();};
 
 function render(){
@@ -446,6 +553,7 @@ function render(){
   if(view==='rep')renderRep();
   if(view==='proj')renderProj();
   if(view==='set')renderSet();
+  if(view==='an')renderAn();
 }
 
 /* ===== Cronómetro ===== */
@@ -466,6 +574,10 @@ function renderTimer(){
   const rm=r&&isMulti(projById(r.pid));$('nowcli').classList.toggle('hidden',!rm);
   if(rm)$('nowcli').innerHTML=cliOpts(cliById(r.cid)?r.cid:'','— Elige el cliente —');
   $('nowtask').classList.toggle('hidden',!r);
+  const rf=r&&hasFicha(projById(r.pid));$('nowfic').classList.toggle('hidden',!rf);
+  if(rf){$('nowkind').innerHTML='<option value="">— Tipo —</option>'+listOf('tipos').map(x=>`<option${x===r.kind?' selected':''}>${esc(x)}</option>`).join('');
+    $('nowcat').innerHTML='<option value="">— Avería —</option>'+listOf('averias').map(x=>`<option${x===r.cat?' selected':''}>${esc(x)}</option>`).join('');
+    $('nowcon').checked=!!r.contract}
   tick();
 }
 function tick(){
@@ -483,11 +595,14 @@ setInterval(()=>{if(view==='timer')tick();else if(running())document.title=clock
 $('plist').onclick=e=>{const b=e.target.closest('[data-p]');if(b)start(b.dataset.p)};
 $('stopbtn').onclick=stop;
 /* Cambiar de tarea: si ya llevaba más de un minuto, se cierra ese tramo y empieza uno nuevo con la otra tarea */
-$('nowcli').onchange=()=>{const r=running();if(!r)return;const v=$('nowcli').value;
-  if(Date.now()-r.start<60e3){r.cid=v;touch(r);save();render()}else start(r.pid,r.tid||'',v)};
+$('nowcli').onchange=()=>{const r=running();if(!r)return;const v=$('nowcli').value,c=cliById(v);
+  const fx=hasFicha(projById(r.pid))?{kind:r.kind,cat:r.cat,contract:!!(c&&c.contract)}:undefined;
+  if(Date.now()-r.start<60e3){r.cid=v;if(fx)r.contract=fx.contract;touch(r);save();render()}else start(r.pid,r.tid||'',v,fx)};
+for(const [id,k] of [['nowkind','kind'],['nowcat','cat'],['nowcon','contract']])$(id).onchange=()=>{const r=running();if(!r)return;
+  r[k]=k==='contract'?$(id).checked:$(id).value;touch(r);save();tick()};
 $('nowtask').onchange=()=>{const r=running();if(!r)return;let v=$('nowtask').value;
   if(v==='__new'){const t=newTask(r.pid,prompt('Nombre de la nueva tarea:'));if(!t){renderTimer();return}v=t.id}
-  if(Date.now()-r.start<60e3){r.tid=v;touch(r);save();render()}else start(r.pid,v,r.cid||'')};
+  if(Date.now()-r.start<60e3){r.tid=v;touch(r);save();render()}else start(r.pid,v,r.cid||'',hasFicha(projById(r.pid))?{kind:r.kind,cat:r.cat,contract:r.contract}:undefined)};
 $('note').oninput=()=>{const r=running();if(r){r.note=$('note').value;touch(r);save()}};
 $('fixrun').onclick=e=>{e.preventDefault();openEdit(running())};
 const quick=()=>{const p=newProject($('quickname').value,$('quickcli').value);if(p){$('quickname').value='';render()}};
@@ -503,12 +618,18 @@ function openEdit(e){
   $('eproj').innerHTML=projOpts(ps);
   const fillTasks=sel=>{const pid=$('eproj').value;$('etask').innerHTML=taskOpts(pid,sel)+'<option value="__new">＋ Nueva tarea…</option>';$('etask').value=sel||''};
   const fillCli=sel=>{const m=isMulti(projById($('eproj').value));$('eclibox').classList.toggle('hidden',!m);if(m)$('ecli').innerHTML=cliOpts(cliById(sel)?sel:'','— Elige el cliente —')};
-  $('eproj').onchange=()=>{fillTasks('');fillCli($('ecli').value)};
+  const fillFic=(k,c,con)=>{const f=hasFicha(projById($('eproj').value));$('eficbox').classList.toggle('hidden',!f);if(!f)return;
+    $('ekind').innerHTML='<option value="">— Elige —</option>'+listOf('tipos').map(x=>`<option${x===k?' selected':''}>${esc(x)}</option>`).join('');
+    $('ecat').innerHTML='<option value="">— Elige —</option>'+listOf('averias').map(x=>`<option${x===c?' selected':''}>${esc(x)}</option>`).join('');
+    $('econ').checked=!!con};
+  const conOf=()=>{const p=projById($('eproj').value),c=cliById(isMulti(p)?$('ecli').value:p?.cid);return!!(c&&c.contract)};
+  $('ecli').onchange=()=>{if(hasFicha(projById($('eproj').value)))$('econ').checked=conOf()};
+  $('eproj').onchange=()=>{fillTasks('');fillCli($('ecli').value);fillFic($('ekind').value,$('ecat').value,conOf())};
   $('etask').onchange=()=>{if($('etask').value!=='__new')return;const t=newTask($('eproj').value,prompt('Nombre de la nueva tarea:'));fillTasks(t?t.id:'')};
   const now=Date.now();
   if(e){$('eproj').value=e.pid;$('edate').value=dateIn(e.start);$('estart').value=hm(e.start);$('eend').value=e.end?hm(e.end):'';$('enote').value=e.note||''}
   else{$('eproj').value=ps[0]?.id||'';$('edate').value=dateIn(now);$('estart').value=hm(now-3600e3);$('eend').value=hm(now);$('enote').value=''}
-  fillTasks(e?(taskById(e.tid)?e.tid:''):'');fillCli(e?e.cid||'':'');
+  fillTasks(e?(taskById(e.tid)?e.tid:''):'');fillCli(e?e.cid||'':'');fillFic(e?.kind||'',e?.cat||'',e&&'contract' in e?e.contract:conOf());
   const w=e?WHO.get(e)||'me':'me';
   $('dlgtitle').textContent=(e?'Editar registro':'Añadir tiempo a mano')+(w!=='me'?' · '+whoName(w):'');$('eerr').textContent='';
   $('edel').classList.toggle('hidden',!e);
@@ -527,9 +648,13 @@ $('esave').onclick=()=>{
   if(!en&&st>Date.now()){alert('La hora de inicio no puede estar en el futuro.');return}
   const multi=isMulti(projById($('eproj').value));
   if(multi&&!$('ecli').value){$('eerr').textContent='Elige el cliente de este registro.';return}
+  const fic=hasFicha(projById($('eproj').value));
+  if(fic&&!$('ekind').value){$('eerr').textContent='Elige el tipo de asistencia.';return}
+  if(fic&&en&&!$('ecat').value&&!isAdmin()){$('eerr').textContent='Elige el tipo de avería.';return}
   if(!isAdmin()&&en&&!$('enote').value.trim()){$('eerr').textContent='Escribe un comentario con lo que se hizo.';return}
   const e=editing||{id:uid()};
-  Object.assign(e,{pid:$('eproj').value,cid:multi?$('ecli').value:'',tid:$('etask').value==='__new'?'':$('etask').value,start:st,end:en,note:$('enote').value.trim()});touch(e);
+  Object.assign(e,{pid:$('eproj').value,cid:multi?$('ecli').value:'',tid:$('etask').value==='__new'?'':$('etask').value,start:st,end:en,note:$('enote').value.trim()});
+  if(fic)Object.assign(e,{kind:$('ekind').value,cat:$('ecat').value,contract:$('econ').checked});touch(e);
   if(!editing)D.entries.push(e);
   save();$('dlg').close();render();
 };
@@ -560,7 +685,7 @@ function renderLog(){
     const es=groups.get(k),tot=es.reduce((s,e)=>s+((e.end||Date.now())-e.start),0);
     return `<div class="day"><div class="dayh"><span>${cap(new Date(k).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))}</span><b>${fmtH(tot)}</b></div><div class="card" style="padding:0;overflow:hidden">${
       es.map(e=>{const p=projById(e.pid);return `<div class="ent" data-e="${e.id}"><span class="dot" style="background:${p.color}"></span>
-      <div class="t"><div>${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${taskById(e.tid)?' › '+esc(taskById(e.tid).name):''}${cliTag(entCli(e),'cli small')}${isMulti(p)&&!entCli(e)?' <span class="small" style="color:var(--red)">· sin cliente</span>':''}</div><div class="mute small">${hm(e.start)} – ${e.end?hm(e.end):'en marcha'}${e.note?' · '+esc(e.note):e.end?' · <span style="color:var(--red)">sin comentario</span>':''}</div></div>
+      <div class="t"><div>${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${taskById(e.tid)?' › '+esc(taskById(e.tid).name):''}${cliTag(entCli(e),'cli small')}${isMulti(p)&&!entCli(e)?' <span class="small" style="color:var(--red)">· sin cliente</span>':''}</div>${fichaTags(e)}<div class="mute small">${hm(e.start)} – ${e.end?hm(e.end):'en marcha'}${e.note?' · '+esc(e.note):e.end?' · <span style="color:var(--red)">sin comentario</span>':''}</div></div>
       <span class="d">${e.end?fmtH(e.end-e.start):'⏺ '+clock(Date.now()-e.start)}</span></div>`}).join('')}</div></div>`}).join('')
     :'<div class="card mute">Todavía no hay registros.</div>';
   $('logmore').classList.toggle('hidden',keys.length<=logDays);
@@ -605,7 +730,7 @@ function renderRep(){
   const per=hasTeam()&&who==='all';$('rpercard').classList.toggle('hidden',!per);
   if(per){const ws=['me',...team().map(p=>p.repo)].map(w=>({w,t:VE.filter(e=>WHO.get(e)===w).reduce((s,e)=>s+overlap(e,a,b),0)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t);
     $('rper').innerHTML=ws.length?ws.map(({w,t},i)=>barRow(COLORS[i%COLORS.length],esc(whoName(w)),t)).join(''):'<div class="mute">Sin tiempo registrado en este periodo.</div>'}
-  renderDetail(VE,a,b,cs);
+  renderDetail(VE,a,b,cs);renderSat(VE,a,b);renderFin(a,b);
   $('rcli').innerHTML=cs.length?cs.map(({c,t})=>barRow(c.color,esc(c.name),t)).join(''):'<div class="mute">Sin tiempo registrado en este periodo.</div>';
   $('rproj').innerHTML=ps.length?ps.map(({p,t})=>`<div class="prow"><div class="row"><span class="dot" style="background:${p.color}"></span><span style="flex:1">${esc(p.name)}${isMulti(p)?' <span class="cli small">· varios clientes</span>':cliTag(cliOf(p),'cli small')}</span><b>${fmtH(t)}</b><span class="mute small" style="width:42px;text-align:right">${Math.round(t/total*100)}%</span></div><div class="bar"><i style="width:${t/total*100}%;background:${p.color}"></i></div>${taskRows(p,a,b)}</div>`).join('')
     :'<div class="mute">Sin tiempo registrado en este periodo.</div>';
@@ -626,6 +751,51 @@ function renderRep(){
     if(bk.length<=12||i%3===0)s+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle">${lab}</text>`});
   $('rchart').innerHTML=s+'</svg>';
 }
+/* Resumen de asistencias: horas y número por tipo, por avería y con/sin contrato */
+function renderSat(L,a,b){
+  const es=L.filter(e=>hasFicha(projById(e.pid))&&overlap(e,a,b)>0);
+  $('rsatcard').classList.toggle('hidden',!es.length);if(!es.length)return;
+  const tot=es.reduce((s,e)=>s+overlap(e,a,b),0);$('rsatn').textContent=`${es.length} asistencia${es.length>1?'s':''} · ${fmtH(tot)}`;
+  const block=(title,key)=>{const m=new Map();for(const e of es){const k=key(e);const o=m.get(k)||{n:0,t:0};o.n++;o.t+=overlap(e,a,b);m.set(k,o)}
+    return `<div class="sub" style="padding:10px 0 4px;font-weight:600;color:var(--tx)">${title}</div>`+[...m].sort((x,y)=>y[1].t-x[1].t).map(([k,o],i)=>
+      `<div class="prow" style="padding:6px 0"><div class="row small"><span style="flex:1">${esc(k)}</span><span class="mute">${o.n} ×</span><b>${fmtH(o.t)}</b></div><div class="bar" style="height:6px"><i style="width:${o.t/tot*100}%;background:${COLORS[i%COLORS.length]}"></i></div></div>`).join('')};
+  $('rsat').innerHTML=block('Por tipo',e=>e.kind?KICON(e.kind)+' '+e.kind:'Sin tipo')+block('Por avería',e=>e.cat||'Sin avería')+block('Contrato',e=>e.contract?'Con contrato':'Sin contrato (se cobra por horas)');
+}
+/* Rentabilidad por cliente (solo administrador): cuota prorrateada + horas sin contrato × precio, menos coste de las horas */
+const gFin=()=>fin('global')||{};
+const rateOf=cid=>num(fin('c:'+cid)?.rate)??num(gFin().rate)??0;
+const costOf=w=>num((gFin().costs||{})[w])??0;
+/* Precio por hora de un registro: asistencias con contrato no se cobran; el resto, precio del proyecto › del cliente › general.
+   Proyectos sin cliente solo se cobran si tienen precio propio. */
+const projRate=p=>num(fin('p:'+p.id)?.rate);
+function entRate(e){const p=projById(e.pid),cid=entCid(e);
+  if(hasFicha(p))return e.contract?0:rateOf(cid);
+  const pr=projRate(p);if(pr!==null)return pr;
+  return cid?rateOf(cid):0}
+function monthsIn(a,b){return rp.type==='month'?1:rp.type==='year'?12:(b-a)/864e5*12/365}
+function renderFin(a,b){
+  const show=isAdmin()&&clis().length>0;$('rfincard').classList.toggle('hidden',!show);if(!show)return;
+  const L=viewEnts('all'),mo=monthsIn(a,b),hasCost=Object.values(gFin().costs||{}).some(v=>num(v));
+  const rows=[...clis(),SIN].map(c=>{
+    const es=L.filter(e=>entCid(e)===c.id&&overlap(e,a,b)>0);
+    const h=es.reduce((s,e)=>s+overlap(e,a,b),0);
+    const bill=es.filter(e=>entRate(e)>0).reduce((s,e)=>s+overlap(e,a,b),0);
+    const f=c.id?fin('c:'+c.id):null,fee=num(f?.fee)||0,feeM=f?.per==='año'?fee/12:fee,cuota=c.contract?feeM*mo:0;
+    const porHoras=es.reduce((s,e)=>s+overlap(e,a,b)/3600e3*entRate(e),0),ing=cuota+porHoras;
+    const coste=es.reduce((s,e)=>s+overlap(e,a,b)/3600e3*costOf(WHO.get(e)||'me'),0);
+    return{c,h,bill,cuota,porHoras,ing,coste,mar:ing-coste,n:es.filter(e=>hasFicha(projById(e.pid))).length};
+  }).filter(r=>r.h>0||r.cuota>0).sort((x,y)=>(hasCost?x.mar-y.mar:x.ing/(x.h||1)-y.ing/(y.h||1)));
+  const T=rows.reduce((t,r)=>({ing:t.ing+r.ing,coste:t.coste+r.coste,h:t.h+r.h}),{ing:0,coste:0,h:0});
+  $('rfin').innerHTML=!rows.length?'<div class="mute">Sin datos en este periodo.</div>':
+    `<div class="fin" style="border-top:0;background:var(--card2);border-radius:10px;padding:10px 12px;margin-bottom:6px"><span class="n">Total</span><span class="m ${hasCost?(T.ing-T.coste<0?'neg':'pos'):''}">${hasCost?eur(T.ing-T.coste)+' margen':eur(T.ing)}</span>
+      <span class="d">Ingresos ${eur(T.ing)}${hasCost?' · coste '+eur(T.coste):''} · ${fmtH(T.h)} · ${T.h?eur(T.ing/(T.h/3600e3))+'/h de media':''}</span></div>`+
+    rows.map(r=>{const eh=r.h?r.ing/(r.h/3600e3):null;
+      return `<div class="fin"><span class="n"><span class="dot" style="background:${r.c.color}"></span> ${esc(r.c.name)}${r.c.contract?' <span class="small pos">· contrato</span>':''}</span>
+      <span class="m ${hasCost?(r.mar<0?'neg':'pos'):''}">${hasCost?eur(r.mar):eur(r.ing)}</span>
+      <span class="d">${fmtH(r.h)}${r.n?` · ${r.n} asistencia${r.n>1?'s':''}`:''} · ingresos ${eur(r.ing)}${r.cuota?` (cuota ${eur(r.cuota)}`+(r.porHoras?` + ${fmtH(r.bill)} facturadas ${eur(r.porHoras)})`:')'):r.porHoras?` (${fmtH(r.bill)} facturadas)`:''}${hasCost?' · coste '+eur(r.coste):''}${eh!==null?` · <b class="${hasCost&&eh<(r.coste/(r.h/3600e3))?'neg':''}">${eur(eh)}/h</b>`:''}${r.c.contract&&!(num(fin('c:'+r.c.id)?.fee))?' · <span class="neg">falta la cuota</span>':''}</span></div>`}).join('')+
+    `<div class="small mute" style="margin-top:8px">${hasCost?'Ordenado de menos a más rentable.':'Ordenado de menos a más € por hora. Pon el coste por hora de cada persona en Ajustes para ver el margen.'} Las cuotas se reparten según el periodo elegido.</div>`;
+}
+
 /* Detalle por cliente: cada trabajo con fecha, persona, horas y comentario */
 function renderDetail(L,a,b,cs){
   const sel=$('rdetcli'),cur=sel.value;
@@ -634,7 +804,7 @@ function renderDetail(L,a,b,cs){
   const cid=sel.value,many=hasTeam()&&who==='all';
   const rows=L.filter(e=>overlap(e,a,b)>0&&entCid(e)===cid).sort((x,y)=>y.start-x.start);
   $('rdet').innerHTML=!cs.length?'<div class="mute">Sin tiempo registrado en este periodo.</div>':rows.map(e=>{const p=projById(e.pid),t=taskById(e.tid);
-    return `<div class="det" data-e="${e.id}" style="cursor:pointer"><div class="row"><span style="flex:1"><span class="mute small">${new Date(e.start).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})} · ${hm(e.start)}</span> ${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${t?' › '+esc(t.name):''}</span><b class="small">${e.end?fmtH(e.end-e.start):'en marcha'}</b></div>
+    return `<div class="det" data-e="${e.id}" style="cursor:pointer"><div class="row"><span style="flex:1"><span class="mute small">${new Date(e.start).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})} · ${hm(e.start)}</span> ${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${t?' › '+esc(t.name):''}</span><b class="small">${e.end?fmtH(e.end-e.start):'en marcha'}</b></div>${fichaTags(e)}
       <div class="c${e.note?'':' nc'}">${e.note?esc(e.note):'Sin comentario'}</div></div>`}).join('');
 }
 $('rdetcli').onchange=()=>renderRep();
@@ -646,10 +816,92 @@ $('csvbtn').onclick=()=>{
   const{a,b,label}=period();
   const rows=viewEnts().filter(e=>overlap(e,a,b)>0).sort((x,y)=>x.start-y.start);
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
-  const lines=['Fecha;Persona;Cliente;Proyecto;Tarea;Inicio;Fin;Horas;Comentario',...rows.map(e=>[new Date(e.start).toLocaleDateString('es-ES'),q(whoName(WHO.get(e)||'me')),q(entCli(e)?.name||''),q(projById(e.pid).name),q(taskById(e.tid)?.name||''),hm(e.start),e.end?hm(e.end):'',(((e.end||Date.now())-e.start)/3600e3).toFixed(2).replace('.',','),q(e.note||'')].join(';'))];
+  const lines=['Fecha;Persona;Cliente;Proyecto;Tarea;Tipo asistencia;Avería;Contrato;Inicio;Fin;Horas;Comentario',...rows.map(e=>[new Date(e.start).toLocaleDateString('es-ES'),q(whoName(WHO.get(e)||'me')),q(entCli(e)?.name||''),q(projById(e.pid).name),q(taskById(e.tid)?.name||''),q(e.kind||''),q(e.cat||''),hasFicha(projById(e.pid))?(e.contract?'Sí':'No'):'',hm(e.start),e.end?hm(e.end):'',(((e.end||Date.now())-e.start)/3600e3).toFixed(2).replace('.',','),q(e.note||'')].join(';'))];
   download('﻿'+lines.join('\r\n'),`horas-${label.replace(/[^\wáéíóúñ-]+/gi,'-')}.csv`,'text/csv');
 };
 function download(text,name,type){const u=URL.createObjectURL(new Blob([text],{type}));const l=document.createElement('a');l.href=u;l.download=name;l.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+
+/* ===== Análisis: informes dinámicos ===== */
+const AN={from:'',to:'',preset:'mes',f:{},g1:'cli',g2:'proj',sort:'h',dir:-1,open:new Set(),more:50};
+const DIMS={cli:'Cliente',proj:'Proyecto',who:'Persona',task:'Tarea',kind:'Tipo de asistencia',cat:'Avería',con:'Contrato',mes:'Mes',sem:'Semana',dia:'Día'};
+const FILTERS=['cli','proj','who','kind','cat','con'];
+function dimVal(e,d){const p=projById(e.pid);switch(d){
+  case'cli':return entCid(e)||'';case'proj':return e.pid;case'who':return WHO.get(e)||'me';case'task':return taskById(e.tid)?e.tid:'';
+  case'kind':return hasFicha(p)?e.kind||'':'·';case'cat':return hasFicha(p)?e.cat||'':'·';case'con':return hasFicha(p)?(e.contract?'1':'0'):'·';
+  case'mes':{const t=new Date(e.start);return t.getFullYear()+'-'+pad(t.getMonth()+1)}
+  case'sem':return dateIn(weekStart(e.start));case'dia':return dateIn(e.start)}}
+function dimLabel(d,v){switch(d){
+  case'cli':return v?cliById(v)?.name||'(cliente eliminado)':'Sin cliente';case'proj':return projById(v)?.name||'—';case'who':return whoName(v);
+  case'task':return v?taskById(v)?.name:'Sin tarea';case'kind':case'cat':return v==='·'?'(no es asistencia)':v||'Sin indicar';
+  case'con':return v==='·'?'(no es asistencia)':v==='1'?'Con contrato':'Sin contrato';
+  case'mes':return cap(new Date(v+'-01T00:00').toLocaleDateString('es-ES',{month:'long',year:'numeric'}));
+  case'sem':return 'Semana del '+new Date(v+'T00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'});
+  case'dia':return cap(new Date(v+'T00:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}}
+const dimColor=(d,v)=>d==='cli'?(cliById(v)?.color||SIN.color):d==='proj'?projById(v)?.color:null;
+function anRange(){const n=new Date(),y=n.getFullYear(),m=n.getMonth();
+  switch(AN.preset){case'mes':return[+new Date(y,m,1),+new Date(y,m+1,1)];case'mesant':return[+new Date(y,m-1,1),+new Date(y,m,1)];
+    case'ano':return[+new Date(y,0,1),+new Date(y+1,0,1)];case'30':return[addDays(dayStart(+n),-29),addDays(dayStart(+n),1)];case'todo':return[0,8.64e15];
+    default:return[AN.from?+new Date(AN.from+'T00:00'):0,AN.to?addDays(+new Date(AN.to+'T00:00'),1):8.64e15]}}
+function anEntries(withFilters=true){const[a,b]=anRange();
+  return(isAdmin()?viewEnts('all'):ents()).filter(e=>overlap(e,a,b)>0&&(!withFilters||FILTERS.every(k=>AN.f[k]===undefined||AN.f[k]===''||dimVal(e,k)===AN.f[k])))}
+function measure(es,[a,b],cuotaCli){
+  const h=es.reduce((s,e)=>s+overlap(e,a,b),0),m={h,n:es.length};
+  if(isAdmin()){m.ing=es.reduce((s,e)=>s+overlap(e,a,b)/3600e3*entRate(e),0);m.cost=es.reduce((s,e)=>s+overlap(e,a,b)/3600e3*costOf(WHO.get(e)||'me'),0);
+    if(cuotaCli!==undefined){const c=cliById(cuotaCli),f=c&&fin('c:'+c.id);if(c&&c.contract&&f){const fee=num(f.fee)||0,fm=f.per==='año'?fee/12:fee;
+      const s0=Math.max(a,AN.preset==='todo'?Math.min(...es.map(e=>e.start)):a),e0=Math.min(b,Date.now()),mo=Math.max(0,(e0-s0)/864e5*12/365);m.ing+=fm*(AN.preset==='mes'||AN.preset==='mesant'?1:mo);m.cuota=true}}
+    m.mar=m.ing-m.cost;m.eh=h?m.ing/(h/3600e3):0}
+  return m}
+function groupBy(es,d){const g=new Map();for(const e of es){const v=dimVal(e,d);if(!g.has(v))g.set(v,[]);g.get(v).push(e)}return g}
+function renderAn(){
+  const R=anRange(),base=anEntries(false),es=anEntries(),adm=isAdmin(),hasCost=adm&&Object.values(gFin().costs||{}).some(v=>num(v));
+  for(const b of $('anpre').children)b.classList.toggle('on',b.dataset.p===AN.preset);
+  $('anrange').classList.toggle('hidden',AN.preset!=='custom');
+  // Filtros (opciones según los datos del periodo)
+  $('anfil').innerHTML=FILTERS.filter(k=>k!=='who'||hasTeam()).filter(k=>!['kind','cat','con'].includes(k)||base.some(e=>hasFicha(projById(e.pid)))).map(k=>{
+    const vals=[...new Set(base.map(e=>dimVal(e,k)))].filter(v=>v!=='·').sort((x,y)=>dimLabel(k,x).localeCompare(dimLabel(k,y),'es'));
+    return `<select data-f="${k}" class="${AN.f[k]!==undefined&&AN.f[k]!==''?'on':''}"><option value="">${DIMS[k]}: todos</option>${vals.map(v=>`<option value="${esc(v)}"${AN.f[k]===v?' selected':''}>${esc(dimLabel(k,v))}</option>`).join('')}</select>`}).join('')+
+    (FILTERS.some(k=>AN.f[k])?'<button id="anclear">✕ Quitar filtros</button>':'');
+  const dimOpts=(sel,none)=>(none?`<option value="">${none}</option>`:'')+Object.entries(DIMS).filter(([k])=>k!=='who'||hasTeam()).map(([k,l])=>`<option value="${k}"${k===sel?' selected':''}>${l}</option>`).join('');
+  $('ang1').innerHTML=dimOpts(AN.g1);$('ang2').innerHTML=dimOpts(AN.g2,'— Sin desglose —');
+  // Totales
+  // Tabla
+  const cols=[['h','Horas'],['n','Nº'],...(adm?[['ing','Ingresos'],...(hasCost?[['cost','Coste'],['mar','Margen']]:[]),['eh','€/h']]:[])];
+  const cell=(k,m)=>k==='h'?fmtH(m.h):k==='n'?m.n:k==='eh'?(m.h?eur(m.eh):'—'):`<span class="${k==='mar'?(m.mar<0?'neg':'pos'):''}">${eur(m[k])}</span>`;
+  const G=[...groupBy(es,AN.g1)].map(([v,l])=>({v,l,m:measure(l,R,AN.g1==='cli'?v:undefined)}));
+  const timeDim=['mes','sem','dia'].includes(AN.g1);
+  G.sort((x,y)=>AN.sort==='name'?(timeDim?(x.v<y.v?-1:1):dimLabel(AN.g1,x.v).localeCompare(dimLabel(AN.g1,y.v),'es'))*(-AN.dir):(x.m[AN.sort]-y.m[AN.sort])*AN.dir);
+  const maxH=Math.max(1,...G.map(g=>g.m.h));
+  const T=measure(es,R);if(adm&&AN.g1==='cli'){T.ing=G.reduce((x,g)=>x+g.m.ing,0);T.mar=T.ing-T.cost;T.eh=T.h?T.ing/(T.h/3600e3):0}
+  $('antot').innerHTML=`<div><span>Horas</span><b>${fmtH(T.h)}</b></div><div><span>Registros</span><b>${T.n}</b></div>`+
+    (adm?`<div><span>Ingresos${AN.g1==='cli'?' (con cuotas)':' por horas'}</span><b>${eur(T.ing)}</b></div>${hasCost?`<div><span>Margen</span><b class="${T.mar<0?'neg':'pos'}">${eur(T.mar)}</b></div>`:''}<div><span>€ por hora</span><b>${T.h?eur(T.eh):'—'}</b></div>`:'');
+  const row=(d,v,m,lvl,key)=>{const c=dimColor(d,v);return `<tr class="${lvl?'sub2':'g'}${AN.open.has(key)?' open':''}" data-k="${esc(key)}" data-d="${d}" data-v="${esc(v)}">
+    <td><div class="nm">${lvl?'':`<span class="car">${AN.g2?'▸':''}</span>`}${c?`<span class="dot" style="background:${c}"></span>`:''}<span>${esc(dimLabel(d,v))}</span>${!lvl&&FILTERS.includes(d)?`<button class="flt" title="Filtrar por esto">🔍</button>`:''}</div>
+    <div class="bar" style="height:5px;margin-top:4px"><i style="width:${m.h/maxH*100}%;background:${c||'var(--acc)'}"></i></div></td>${cols.map(([k])=>`<td class="num">${cell(k,m)}</td>`).join('')}</tr>`};
+  $('antab').innerHTML=`<thead><tr><th data-s="name">${DIMS[AN.g1]}${AN.sort==='name'?(AN.dir<0?' ▲':' ▼'):''}</th>${cols.map(([k,l])=>`<th data-s="${k}" class="num">${l}${AN.sort===k?(AN.dir<0?' ▼':' ▲'):''}</th>`).join('')}</tr></thead><tbody>`+
+    (G.length?G.map(g=>{let h=row(AN.g1,g.v,g.m,0,'g:'+g.v);
+      if(AN.g2&&AN.open.has('g:'+g.v))h+=[...groupBy(g.l,AN.g2)].map(([v,l])=>({v,m:measure(l,R,AN.g2==='cli'?v:undefined)})).sort((x,y)=>y.m.h-x.m.h).map(s=>row(AN.g2,s.v,s.m,1,'s:'+g.v+':'+s.v)).join('');return h}).join('')
+      :`<tr><td colspan="${cols.length+1}" class="mute">No hay registros con estos filtros.</td></tr>`)+'</tbody>';
+  // Registros
+  const list=es.slice().sort((a,b)=>b.start-a.start),many=hasTeam();
+  $('anlistn').textContent=list.length?`${list.length} registro${list.length>1?'s':''}`:'';
+  $('anlist').innerHTML=list.slice(0,AN.more).map(e=>{const p=projById(e.pid),t=taskById(e.tid);
+    return `<div class="det" data-e="${e.id}" style="cursor:pointer"><div class="row"><span style="flex:1"><span class="mute small">${new Date(e.start).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})} · ${hm(e.start)}</span> ${many?`<span class="who">${esc(whoName(WHO.get(e)))}</span>`:''}<b>${esc(p.name)}</b>${t?' › '+esc(t.name):''}${cliTag(entCli(e),'cli small')}</span><b class="small">${e.end?fmtH(e.end-e.start):'en marcha'}</b></div>${fichaTags(e)}
+      <div class="c${e.note?'':' nc'}">${e.note?esc(e.note):'Sin comentario'}</div></div>`}).join('')+(list.length>AN.more?`<button id="anmore" style="margin-top:8px">Ver más (${list.length-AN.more})</button>`:'');
+}
+$('anpre').onclick=e=>{const p=e.target.dataset.p;if(!p)return;AN.preset=p;
+  if(p==='custom'&&!AN.from){const[a]=[+new Date(new Date().getFullYear(),new Date().getMonth(),1)];AN.from=dateIn(a);AN.to=dateIn(Date.now());$('anfrom').value=AN.from;$('anto').value=AN.to}
+  AN.more=50;renderAn()};
+$('anfrom').onchange=$('anto').onchange=()=>{AN.from=$('anfrom').value;AN.to=$('anto').value;renderAn()};
+$('anfil').onchange=e=>{const k=e.target.dataset.f;if(k){AN.f[k]=e.target.value;AN.more=50;renderAn()}};
+$('anfil').onclick=e=>{if(e.target.id==='anclear'){AN.f={};renderAn()}};
+$('ang1').onchange=()=>{AN.g1=$('ang1').value;if(AN.g2===AN.g1)AN.g2='';AN.open.clear();AN.sort=['mes','sem','dia'].includes(AN.g1)?'name':'h';AN.dir=['mes','sem','dia'].includes(AN.g1)?1:-1;renderAn()};
+$('ang2').onchange=()=>{AN.g2=$('ang2').value===AN.g1?'':$('ang2').value;renderAn()};
+$('antab').onclick=e=>{
+  const th=e.target.closest('th[data-s]');if(th){const s=th.dataset.s;if(AN.sort===s)AN.dir*=-1;else{AN.sort=s;AN.dir=s==='name'?1:-1}renderAn();return}
+  const tr=e.target.closest('tr[data-k]');if(!tr)return;
+  if(e.target.closest('.flt')){AN.f[tr.dataset.d]=tr.dataset.v;const nx=['cli','proj','task','kind','cat','mes'].find(d=>d!==tr.dataset.d&&!AN.f[d]);AN.g1=AN.g2&&AN.g2!==tr.dataset.d?AN.g2:nx||AN.g1;AN.g2='';AN.open.clear();renderAn();return}
+  if(tr.classList.contains('g')&&AN.g2){const k=tr.dataset.k;AN.open.has(k)?AN.open.delete(k):AN.open.add(k);renderAn()}};
+$('anlist').onclick=e=>{if(e.target.id==='anmore'){AN.more+=100;renderAn();return}const r=e.target.closest('[data-e]');if(r)openEdit(findEnt(r.dataset.e))};
 
 /* ===== Proyectos ===== */
 const openTasks=new Set();
@@ -662,6 +914,11 @@ function taskBox(p){
       <span class="mute small" style="white-space:nowrap">${fmtH(tt.get(t.id)||0)}</span>${t.done||p.archived?'':'<button data-a="tgo" title="Empezar con esta tarea">▶</button>'}${isAdmin()?'<button data-a="tdel" class="danger" title="Eliminar tarea">✕</button>':''}</div>`).join('')}
     <div class="row" style="margin-top:6px;padding-left:6px"><input placeholder="Nueva tarea" data-a="tnew"><button data-a="tadd">＋</button></div></details>`;
 }
+function cliFinRow(c){const f=fin('c:'+c.id)||{};
+  return `<div class="clifin" data-c="${c.id}"><label class="chk small"><input type="checkbox" data-a="contract"${c.contract?' checked':''}> Tiene contrato</label>
+    <span class="${c.contract?'':'hidden'}">Cuota <input data-a="fee" inputmode="decimal" value="${esc(f.fee??'')}" placeholder="0"> € /
+      <select data-a="per"><option value="mes"${f.per!=='año'?' selected':''}>mes</option><option value="año"${f.per==='año'?' selected':''}>año</option></select></span>
+    <span>Precio/h <input data-a="rate" inputmode="decimal" value="${esc(f.rate??'')}" placeholder="${esc(gFin().rate??'general')}"> €</span></div>`}
 function shareRow(p){
   if(!hasTeam())return'';
   const by=team().find(m=>m.repo===p.by);
@@ -675,7 +932,8 @@ function renderProj(){
   const row=p=>`<div class="prj" data-p="${p.id}">
     <div class="row"><input type="color" value="${p.color}" data-a="color"><input type="text" value="${esc(p.name)}" data-a="name"><span class="mute small" style="white-space:nowrap">${fmtH(totals.get(p.id)||0)}</span></div>
     <div class="row">${hasC?`<select data-a="cli" title="Cliente">${projCliOpts(p)}</select>`:'<span style="flex:1"></span>'}
-    ${isAdmin()?`<button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button>`:''}</div>${shareRow(p)}${taskBox(p)}</div>`;
+    ${isAdmin()?`<button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button>`:''}</div>${isAdmin()?`<div class="clifin" style="padding:8px 0 0"><label class="chk small"><input type="checkbox" data-a="ficha"${p.ficha?' checked':''}> 📋 Ficha de asistencia</label>
+      ${p.ficha?'<span>Precio: el del cliente o el general (con contrato no se cobra)</span>':`<span>Precio/h <input data-a="prate" inputmode="decimal" value="${esc(fin('p:'+p.id)?.rate??'')}" placeholder="${isMulti(p)||cliOf(p)?esc(gFin().rate??'general'):'no se cobra'}"> €</span>`}</div>`:''}${shareRow(p)}${taskBox(p)}</div>`;
   const act=active(),arch=visProjs().filter(p=>p.archived);
   const grouped=ps=>{const gs=byClient(ps);return gs.length===1&&!gs[0].c.id?ps.map(row).join(''):gs.map(g=>`<div class="grp" style="margin-top:14px">${g.c.id?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)}</div>`+g.ps.map(row).join('')).join('')};
   $('projlist').innerHTML=grouped(act)||'<div class="mute">No hay proyectos activos.</div>';
@@ -683,7 +941,7 @@ function renderProj(){
   const np=new Map();for(const x of active())if(cliOf(x))np.set(x.cid,(np.get(x.cid)||0)+1);
   const myCli=new Set([...active().map(p=>p.cid),...ents().map(e=>entCid(e))]);
   $('clilist').innerHTML=clis().filter(c=>isAdmin()||c.by===S.repo||myCli.has(c.id)).map(c=>`<div class="projrow" data-c="${c.id}"><input type="color" value="${c.color}" data-a="color"><input type="text" value="${esc(c.name)}" data-a="name">
-    <span class="mute small" style="white-space:nowrap">${np.get(c.id)||0} proy.</span>${isAdmin()?'<button data-a="del" class="danger" title="Eliminar">✕</button>':''}</div>`).join('')
+    <span class="mute small" style="white-space:nowrap">${np.get(c.id)||0} proy.</span>${isAdmin()?'<button data-a="del" class="danger" title="Eliminar">✕</button>':''}</div>${isAdmin()?cliFinRow(c):''}`).join('')
     ||'<div class="mute small" style="margin-top:6px">Opcional: crea clientes para agrupar tus proyectos.</div>';
   $('archlist').innerHTML=grouped(arch);$('archcard').classList.toggle('hidden',!arch.length);
 }
@@ -698,6 +956,8 @@ for(const id of ['projlist','archlist']){
     if(t&&a==='tname'){if(e.target.value.trim()){t.name=e.target.value.trim();touch(t);save()}return}
     if(a==='tnew')return;
     if(a==='color')p.color=e.target.value;if(a==='name'&&e.target.value.trim())p.name=e.target.value.trim();
+    if(a==='ficha'){p.ficha=e.target.checked;touch(p);save();renderProj();return}
+    if(a==='prate'){setFin('p:'+p.id,{rate:num(e.target.value)});return}
     if(a==='cli'){const v=e.target.value;p.multi=v==='__multi';p.cid=p.multi?'':v;touch(p);save();renderProj();return}touch(p);save()};
   $(id).onclick=e=>{const a=e.target.dataset.a,p=projById(e.target.closest('[data-p]')?.dataset.p);if(!p)return;
     const t=taskById(e.target.closest('[data-t]')?.dataset.t);
@@ -715,6 +975,9 @@ for(const id of ['projlist','archlist']){
 const addC=()=>{if(newClient($('newcli').value)){$('newcli').value='';renderProj()}};
 $('newcliadd').onclick=addC;$('newcli').onkeydown=e=>{if(e.key==='Enter')addC()};
 $('clilist').onchange=e=>{const a=e.target.dataset.a,c=cliById(e.target.closest('[data-c]')?.dataset.c);if(!c)return;
+  if(a==='contract'){c.contract=e.target.checked;touch(c);save();renderProj();return}
+  if(a==='fee'||a==='rate'){setFin('c:'+c.id,{[a]:num(e.target.value)});return}
+  if(a==='per'){setFin('c:'+c.id,{per:e.target.value});return}
   if(a==='color')c.color=e.target.value;if(a==='name'&&e.target.value.trim())c.name=e.target.value.trim();touch(c);save();renderProj()};
 $('clilist').onclick=e=>{const c=cliById(e.target.closest('[data-c]')?.dataset.c);if(!c||e.target.dataset.a!=='del')return;
   if(!confirm(`¿Eliminar el cliente "${c.name}"? Sus proyectos y su tiempo no se borran: pasan a "Sin cliente".`))return;
@@ -748,7 +1011,7 @@ const accessUrl=o=>location.origin+location.pathname+'#acceso='+b64u(o);
       S={owner:j.o,repo:j.r,token:j.t,common:j.c||'',role:j.u==='user'?'user':'admin',name:j.n||''};saveS();
       /* Si el enlace es de otra persona, se borra lo que hubiera en este navegador: solo se usarán sus datos de GitHub */
       if([S.owner,S.repo,S.role].join('|')!==prev){for(const k of ['mh_data','mh_others','mh_who'])localStorage.removeItem(k);
-        D={clients:[],projects:[],tasks:[],people:[],entries:[]};O={};who='me'}}}catch(e){}
+        D={clients:[],projects:[],tasks:[],lists:[],people:[],finance:[],entries:[]};O={};who='me'}}}catch(e){}
   history.replaceState(null,'',location.pathname+location.search)})();
 /* Si se pega un enlace de acceso con la app ya abierta, recargar para aplicarlo */
 addEventListener('hashchange',()=>{if(/acceso=/.test(location.hash))location.reload()});
@@ -768,8 +1031,8 @@ function mergeInto(T,R,kinds){
 const merge=R=>mergeInto(D,R,KINDS);
 function stores(){
   const L=[];
-  if(S.common)L.push({repo:S.common,file:'comun.json',kinds:['clients','projects','tasks'],tgt:()=>D,main:true});
-  L.push({repo:S.repo,file:'horas.json',kinds:S.common?(isAdmin()?['people','entries']:['entries']):KINDS,tgt:()=>D,main:true,mine:true});
+  if(S.common)L.push({repo:S.common,file:'comun.json',kinds:['clients','projects','tasks','lists'],tgt:()=>D,main:true});
+  L.push({repo:S.repo,file:'horas.json',kinds:S.common?(isAdmin()?['people','finance','entries']:['entries']):KINDS,tgt:()=>D,main:true,mine:true});
   if(isAdmin())for(const p of team())if(p.repo&&p.repo!==S.repo&&p.repo!==S.common)
     L.push({repo:p.repo,file:'horas.json',kinds:['entries'],tgt:()=>O[p.repo]||(O[p.repo]={entries:[]}),person:p});
   return L;
@@ -808,7 +1071,7 @@ async function sync(){
     for(const st of L)R[st.repo]=await pullStore(st);
     for(const st of stores().filter(st=>st.person)){L.push(st);
       try{R[st.repo]=await pullStore(st);TEAMST[st.repo]='ok'}catch(e){TEAMST[st.repo]=e.message;bad.add(st.repo)}}
-    if(!isAdmin())D.people=[];
+    if(!isAdmin()){D.people=[];D.finance=[]}
     if(isAdmin()){const mineIds=new Set(D.entries.map(e=>e.id));
       for(const p of team())for(const e of O[p.repo]?.entries||[])if(mineIds.has(e.id)&&!e.deleted){e.deleted=true;touch(e)}}
     saveLocal();
@@ -832,6 +1095,11 @@ function renderSet(){
   $('ghowner').value=S.owner||'';$('ghrepo').value=S.repo||'';$('ghcommon').value=S.common||'';$('ghtoken').value=S.token||'';
   $('roleline').innerHTML=isAdmin()?'Este dispositivo es de <b>administrador</b>: ve y corrige las horas de todo el equipo.':`Conectado como <b>${esc(S.name||'usuario')}</b>: solo ves tus horas.`;
   $('teamcard').classList.toggle('hidden',!isAdmin());renderTeam();
+  for(const id of ['ficcard','moneycard'])$(id).classList.toggle('hidden',!isAdmin());
+  if(document.activeElement?.id!=='ltipos')$('ltipos').value=listOf('tipos').join('\n');
+  if(document.activeElement?.id!=='laverias')$('laverias').value=listOf('averias').join('\n');
+  const g=gFin();$('mrate').value=g.rate??'';
+  $('mcosts').innerHTML=['me',...team().map(p=>p.repo)].map(w=>`<div class="row" style="margin-top:6px"><span style="flex:1">${esc(whoName(w))}</span><input data-w="${esc(w)}" inputmode="decimal" value="${esc((g.costs||{})[w]??'')}" placeholder="—" style="flex:0 0 100px"><span class="mute">€/h</span></div>`).join('');
   if(!syncOn())status('Sin sincronizar (solo en este dispositivo)');
 }
 for(const id of FIELDS){const el=$(id);const rw=()=>el.removeAttribute('readonly');el.addEventListener('focus',rw);el.addEventListener('pointerdown',rw)}
@@ -857,6 +1125,13 @@ $('ghsave').onclick=()=>{S=readSet();
   if(S.common&&S.common===S.repo){status('El repositorio común tiene que ser distinto del de tus horas.',false);return}
   saveS();for(const k in SHA)delete SHA[k];sync()};
 $('ghoff').onclick=()=>{if(!confirm('¿Dejar de sincronizar este dispositivo? Tus datos se quedan aquí y en GitHub.'))return;S={owner:S.owner,repo:S.repo,common:S.common,role:S.role,name:S.name};saveS();renderSet()};
+
+$('lsave').onclick=()=>{for(const [k,id] of [['tipos','ltipos'],['averias','laverias']]){
+    const items=[...new Set($(id).value.split('\n').map(x=>x.trim()).filter(Boolean))];
+    let l=D.lists.find(x=>x.id===k);if(!l){l={id:k};D.lists.push(l)}l.items=items.length?items:DEF_LISTS[k];l.deleted=false;touch(l)}
+  save();renderSet();status('Listas guardadas.')};
+$('mrate').onchange=()=>setFin('global',{rate:num($('mrate').value)});
+$('mcosts').onchange=e=>{const w=e.target.dataset.w;if(!w)return;const g=gFin();setFin('global',{costs:{...(g.costs||{}),[w]:num(e.target.value)}})};
 
 /* ===== Equipo (administrador) ===== */
 const slug=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
