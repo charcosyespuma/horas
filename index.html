@@ -696,8 +696,8 @@ $('cskip').onclick=()=>{$('cdlg').close();nextComment()};
 $('cdlg').addEventListener('cancel',ev=>{if(!isAdmin())ev.preventDefault()});
 
 /* Aviso breve en pantalla */
-function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
-  el.textContent='✓ '+t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),1800)}
+function toast(t,ic='✓'){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}
+  el.textContent=ic+' '+t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),1800)}
 
 /* ===== Navegación ===== */
 let view='timer';
@@ -1111,6 +1111,15 @@ function shareRow(p){
 const UIO=(()=>{try{const o=JSON.parse(localStorage.getItem('mh_open'))||{};return{p:new Set(o.p||[]),c:new Set(o.c||[]),g:new Set(o.g||[]),cs:o.cs!==false}}catch(e){return{p:new Set(),c:new Set(),g:new Set(),cs:true}}})();
 const saveUIO=()=>{try{localStorage.setItem('mh_open',JSON.stringify({p:[...UIO.p],c:[...UIO.c],g:[...UIO.g],cs:UIO.cs}))}catch(e){}};
 let PQ='';
+/* Copia de cómo estaba cada ficha al abrirla, para poder cancelar */
+const SNAP={p:{},c:{}};
+const clone=o=>o?JSON.parse(JSON.stringify(o)):null;
+function snapP(p){if(!SNAP.p[p.id])SNAP.p[p.id]={o:clone(p),f:clone(fin('p:'+p.id))}}
+function snapC(c){if(!SNAP.c[c.id])SNAP.c[c.id]={o:clone(c),f:clone(fin('c:'+c.id))}}
+function restoreObj(cur,old){for(const k of Object.keys(cur))if(!(k in old))delete cur[k];Object.assign(cur,old);touch(cur)}
+function restoreFin(id,old){const cur=D.finance.find(x=>x.id===id);
+  if(old){if(cur)restoreObj(cur,old);else{const n=clone(old);touch(n);D.finance.push(n)}}
+  else if(cur&&!cur.deleted){cur.deleted=true;touch(cur)}}
 const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const pMatch=p=>!PQ||norm(p.name+' '+(cliOf(p)?.name||'')+' '+(p.notes||'')+' '+(isMulti(p)?'varios clientes':'')).includes(PQ);
 const cMatch=c=>!PQ||norm(c.name).includes(PQ);
@@ -1118,6 +1127,7 @@ function renderProj(){
   const totals=new Map();for(const e of (isAdmin()?viewEnts('all'):ents()))totals.set(e.pid,(totals.get(e.pid)||0)+((e.end||Date.now())-e.start));
   const hasC=clis().length;
   const row=p=>{const open=UIO.p.has(p.id)||(PQ&&norm(p.notes).includes(PQ)&&!norm(p.name).includes(PQ)),b=isAdmin()&&!p.ficha?budgetOf(p):null;
+    if(open)snapP(p);
     return `<div class="prj${open?' open':''}" data-p="${p.id}">
     <div class="phead" data-tog="p"><span class="car">▸</span><span class="dot" style="background:${p.color}"></span><span class="pn">${esc(p.name)}${isMulti(p)?' <span class="cli small">· varios clientes</span>':cliTag(cliOf(p),'cli small')}${p.notes?' <span title="Tiene comentarios">📝</span>':''}${p.ficha?' <span title="Ficha de asistencia">📋</span>':''}</span>
       ${b?`<span class="chip" style="background:${b.pct>1?'var(--red)':b.pct>.8?'#f2b33d':'var(--ok)'}">${Math.round(b.pct*100)} %</span>`:''}<span class="mute small" style="white-space:nowrap">${fmtH(totals.get(p.id)||0)}</span></div>
@@ -1132,7 +1142,7 @@ function renderProj(){
     ${isAdmin()&&b?`<div class="budget">${budgetBar(b)}</div>`:''}
     <div class="f"><label>Comentarios del proyecto</label><textarea data-a="notes" rows="3" placeholder="Acuerdos con el cliente, pendientes, enlaces útiles…">${esc(p.notes||'')}</textarea></div>
     ${shareRow(p)}${taskBox(p)}
-    <div class="pfoot">${isAdmin()?`<button data-a="arch" class="ghost">${p.archived?'Recuperar':'Archivar'}</button><button data-a="del" class="ghost danger">Eliminar</button>`:''}<span class="sp"></span><button class="pri" data-a="psave">Guardar</button></div>
+    <div class="pfoot">${isAdmin()?`<button data-a="arch" class="ghost">${p.archived?'Recuperar':'Archivar'}</button><button data-a="del" class="ghost danger">Eliminar</button>`:''}<span class="sp"></span><button data-a="pcancel">Cancelar</button><button class="pri" data-a="psave">Guardar</button></div>
     </div>`:''}</div>`};
   const grouped=(ps,pre)=>{ps=ps.filter(pMatch);const gs=byClient(ps);
     if(gs.length===1&&!gs[0].c.id)return ps.map(row).join('');
@@ -1147,12 +1157,12 @@ function renderProj(){
   const clv=cl.filter(c=>cMatch(c)||(PQ&&act.some(p=>p.cid===c.id&&pMatch(p))));
   $('clicount').textContent=cl.length?`(${PQ?clv.length+' de ':''}${cl.length})`:'';
   const secOpen=UIO.cs||!!PQ;$('clisec').classList.toggle('shut',!secOpen);
-  $('clilist').innerHTML=!secOpen?'':clv.map(c=>{const open=UIO.c.has(c.id);
+  $('clilist').innerHTML=!secOpen?'':clv.map(c=>{const open=UIO.c.has(c.id);if(open)snapC(c);
     return `<div class="ccard${open?' open':''}" data-c="${c.id}"><div class="phead" data-tog="c"><span class="car">▸</span><span class="dot" style="background:${c.color}"></span><span class="pn">${esc(c.name)}${c.contract?' <span class="small pos">· contrato</span>':''}</span><span class="mute small">${np.get(c.id)||0} proy.</span></div>
     ${open?`<div class="pbody"><div class="fgrid">
       <div class="f f2"><label>Nombre</label><div class="row"><input type="color" value="${c.color}" data-a="color" title="Color"><input type="text" value="${esc(c.name)}" data-a="name"></div></div>
       ${isAdmin()?cliFinRow(c):''}</div>
-      <div class="pfoot">${isAdmin()?'<button data-a="del" class="ghost danger">Eliminar</button>':''}<span class="sp"></span><button class="pri" data-a="csave">Guardar</button></div></div>`:''}</div>`}).join('')
+      <div class="pfoot">${isAdmin()?'<button data-a="del" class="ghost danger">Eliminar</button>':''}<span class="sp"></span><button data-a="ccancel">Cancelar</button><button class="pri" data-a="csave">Guardar</button></div></div>`:''}</div>`}).join('')
     ||`<div class="mute small" style="margin-top:6px">${PQ?'Ningún cliente coincide.':'Opcional: crea clientes para agrupar tus proyectos.'}</div>`;
   $('archlist').innerHTML=grouped(arch,'x:');$('archcard').classList.toggle('hidden',!arch.filter(pMatch).length);
 }
@@ -1166,7 +1176,7 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('.gtog');if(g){const k=g.dataset.g;UIO.g.has(k)?UIO.g.delete(k):UIO.g.add(k);saveUIO();renderProj();return}
   const h=e.target.closest('.phead');if(!h)return;
   const box=h.parentElement,set=h.dataset.tog==='p'?UIO.p:UIO.c,id=box.dataset.p||box.dataset.c;
-  set.has(id)?set.delete(id):set.add(id);saveUIO();renderProj();
+  if(set.has(id)){set.delete(id);delete SNAP[h.dataset.tog==='p'?'p':'c'][id]}else set.add(id);saveUIO();renderProj();
 },true);
 const addP=()=>{if(newProject($('newname').value,$('newpcli').value)){$('newname').value='';renderProj()}};
 $('newadd').onclick=addP;$('newname').onkeydown=e=>{if(e.key==='Enter')addP()};
@@ -1189,7 +1199,9 @@ for(const id of ['projlist','archlist']){
     if(a==='tadd'){const inp=e.target.previousElementSibling;if(newTask(p.id,inp.value)){openTasks.add(p.id);renderProj();const box=document.querySelector(`#${id} details[data-p="${p.id}"] [data-a=tnew]`);if(box)box.focus()}return}
     if(t&&a==='tgo'){start(p.id,t.id);$('tabs').querySelector('[data-v=timer]').click();return}
     if(t&&a==='tdel'){if(!confirm(`¿Eliminar la tarea "${t.name}"? El tiempo registrado se queda en el proyecto, como "Sin tarea".`))return;t.deleted=true;touch(t);save();renderProj();return}
-    if(a==='psave'){UIO.p.delete(p.id);saveUIO();renderProj();toast('Proyecto guardado');return}
+    if(a==='psave'){delete SNAP.p[p.id];UIO.p.delete(p.id);saveUIO();renderProj();toast('Proyecto guardado');return}
+    if(a==='pcancel'){const sn=SNAP.p[p.id];if(sn){restoreObj(p,sn.o);restoreFin('p:'+p.id,sn.f);save()}
+      delete SNAP.p[p.id];UIO.p.delete(p.id);saveUIO();render();toast('Cambios descartados','↺');return}
     if(a==='share'){const w=e.target.dataset.w;
       if(w==='all')p.all=!p.all;else{const l=new Set(p.who||[]);l.has(w)?l.delete(w):l.add(w);p.who=[...l]}
       touch(p);save();renderProj();return}
@@ -1205,7 +1217,9 @@ $('clilist').onchange=e=>{const a=e.target.dataset.a,c=cliById(e.target.closest(
   if(a==='fee'||a==='rate'){setFin('c:'+c.id,{[a]:num(e.target.value)});return}
   if(a==='per'){setFin('c:'+c.id,{per:e.target.value});return}
   if(a==='color')c.color=e.target.value;if(a==='name'&&e.target.value.trim())c.name=e.target.value.trim();touch(c);save();renderProj()};
-$('clilist').onclick=e=>{const c=cliById(e.target.closest('[data-c]')?.dataset.c);if(c&&e.target.dataset.a==='csave'){UIO.c.delete(c.id);saveUIO();renderProj();toast('Cliente guardado');return}
+$('clilist').onclick=e=>{const c=cliById(e.target.closest('[data-c]')?.dataset.c);if(c&&e.target.dataset.a==='csave'){delete SNAP.c[c.id];UIO.c.delete(c.id);saveUIO();renderProj();toast('Cliente guardado');return}
+  if(c&&e.target.dataset.a==='ccancel'){const sn=SNAP.c[c.id];if(sn){restoreObj(c,sn.o);restoreFin('c:'+c.id,sn.f);save()}
+    delete SNAP.c[c.id];UIO.c.delete(c.id);saveUIO();render();toast('Cambios descartados','↺');return}
   if(!c||e.target.dataset.a!=='del')return;
   if(!confirm(`¿Eliminar el cliente "${c.name}"? Sus proyectos y su tiempo no se borran: pasan a "Sin cliente".`))return;
   c.deleted=true;touch(c);for(const p of D.projects)if(p.cid===c.id){p.cid='';touch(p)}save();renderProj()};
