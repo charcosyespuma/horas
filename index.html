@@ -80,9 +80,18 @@ svg text{fill:var(--mute);font-size:17px}
 .projrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .projrow:first-child{border-top:0}
 .projrow input[type=text]{flex:1}
-.prj{padding:10px 0;border-top:1px solid var(--line)}
-.prj .row+.row{margin-top:8px}
-.prj select{flex:1}
+.prj,.ccard{border-top:1px solid var(--line)}
+.grp+.prj,.ccard:first-child,#projlist>.prj:first-child,#archlist>.prj:first-child{border-top:0}
+.phead{display:flex;align-items:center;gap:8px;padding:10px 2px;cursor:pointer;user-select:none}.phead:hover{background:var(--card2)}
+.phead .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.car{display:inline-block;width:12px;color:var(--mute);transition:transform .15s;font-size:12px}
+.open>.phead .car,.car.rot{transform:rotate(90deg)}
+.pbody{padding:0 2px 12px 22px}
+.chip{color:#fff;font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;white-space:nowrap}
+.gtog{cursor:pointer;user-select:none}
+#clisec.shut .cbody{display:none}#clisec.shut .car{transform:none}#clisec.shut .h2{margin:0}
+.pbody .row+.row{margin-top:8px}
+.pbody select{flex:1}
 .grp+.prj{border-top:0}
 #nowcli,#nowtask{width:auto;max-width:100%;margin:4px auto 0;display:block;text-align:center}
 .tasks{margin-top:8px}
@@ -123,6 +132,7 @@ label.chk input{width:18px;height:18px;flex:none;accent-color:var(--acc)}
 .clifin{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:0 0 10px 44px;font-size:13px;color:var(--mute)}
 .clifin input:not([type=checkbox]){width:70px;padding:4px 6px;display:inline-block}.clifin select{width:auto;padding:4px 6px;display:inline-block}
 .projrow+.clifin{margin-top:-4px}
+.pbody .clifin{padding-left:0}
 .anfil{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.anfil select{width:auto;flex:1 1 150px;max-width:100%}.anfil select.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.tiles div{background:var(--card2);border-radius:10px;padding:10px 12px}
 .tiles span{display:block;font-size:12px;color:var(--mute)}.tiles b{font-size:20px}
@@ -228,10 +238,13 @@ ol.small li{margin:4px 0}
 
 <!-- ===== Proyectos ===== -->
 <section id="v-proj" class="hidden">
-  <div class="card">
-    <div class="h2"><h2>Clientes</h2></div>
-    <div class="row"><input id="newcli" placeholder="Nombre del cliente"><button class="pri" id="newcliadd">Añadir</button></div>
-    <div id="clilist" style="margin-top:6px"></div>
+  <div class="card" style="padding:10px 12px">
+    <div class="row"><input id="psearch" type="search" placeholder="🔍 Buscar cliente o proyecto (también en comentarios)" autocomplete="off"><button id="psclear" class="hidden" title="Borrar búsqueda">✕</button><button id="pallbtn" title="Cerrar todo">⊟ Cerrar todo</button></div>
+  </div>
+  <div class="card" id="clisec">
+    <div class="h2 gtog2" id="clihead" style="cursor:pointer"><h2><span class="car rot">▸</span> Clientes <span class="mute small" id="clicount" style="font-weight:400"></span></h2></div>
+    <div class="cbody"><div class="row"><input id="newcli" placeholder="Nombre del cliente"><button class="pri" id="newcliadd">Añadir</button></div>
+    <div id="clilist" style="margin-top:6px"></div></div>
   </div>
   <div class="card">
     <div class="h2"><h2>Proyectos</h2></div>
@@ -944,31 +957,65 @@ function shareRow(p){
     team().map(m=>`<button data-a="share" data-w="${esc(m.repo)}" class="${p.all||(p.who||[]).includes(m.repo)||p.by===m.repo?'on':''}"${p.all||p.by===m.repo?' disabled':''}>${esc(m.name)}${p.by===m.repo?' (lo creó)':''}</button>`).join('')+
     (!p.all&&!(p.who||[]).length&&!by?'<span class="small mute">solo tú</span>':'')+'</div>';
 }
+/* Estado de la lista: qué está abierto y búsqueda (se recuerda en este dispositivo) */
+const UIO=(()=>{try{const o=JSON.parse(localStorage.getItem('mh_open'))||{};return{p:new Set(o.p||[]),c:new Set(o.c||[]),g:new Set(o.g||[]),cs:o.cs!==false}}catch(e){return{p:new Set(),c:new Set(),g:new Set(),cs:true}}})();
+const saveUIO=()=>{try{localStorage.setItem('mh_open',JSON.stringify({p:[...UIO.p],c:[...UIO.c],g:[...UIO.g],cs:UIO.cs}))}catch(e){}};
+let PQ='';
+const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const pMatch=p=>!PQ||norm(p.name+' '+(cliOf(p)?.name||'')+' '+(p.notes||'')+' '+(isMulti(p)?'varios clientes':'')).includes(PQ);
+const cMatch=c=>!PQ||norm(c.name).includes(PQ);
 function renderProj(){
   const totals=new Map();for(const e of (isAdmin()?viewEnts('all'):ents()))totals.set(e.pid,(totals.get(e.pid)||0)+((e.end||Date.now())-e.start));
   const hasC=clis().length;
-  const row=p=>`<div class="prj" data-p="${p.id}">
-    <div class="row"><input type="color" value="${p.color}" data-a="color"><input type="text" value="${esc(p.name)}" data-a="name"><span class="mute small" style="white-space:nowrap">${fmtH(totals.get(p.id)||0)}</span></div>
+  const row=p=>{const open=UIO.p.has(p.id)||(PQ&&norm(p.notes).includes(PQ)&&!norm(p.name).includes(PQ)),b=isAdmin()&&!p.ficha?budgetOf(p):null;
+    return `<div class="prj${open?' open':''}" data-p="${p.id}">
+    <div class="phead" data-tog="p"><span class="car">▸</span><span class="dot" style="background:${p.color}"></span><span class="pn">${esc(p.name)}${isMulti(p)?' <span class="cli small">· varios clientes</span>':cliTag(cliOf(p),'cli small')}${p.notes?' <span title="Tiene comentarios">📝</span>':''}${p.ficha?' <span title="Ficha de asistencia">📋</span>':''}</span>
+      ${b?`<span class="chip" style="background:${b.pct>1?'var(--red)':b.pct>.8?'#f2b33d':'var(--ok)'}">${Math.round(b.pct*100)} %</span>`:''}<span class="mute small" style="white-space:nowrap">${fmtH(totals.get(p.id)||0)}</span></div>
+    ${open?`<div class="pbody">
+    <div class="row"><input type="color" value="${p.color}" data-a="color"><input type="text" value="${esc(p.name)}" data-a="name"></div>
     <div class="row">${hasC?`<select data-a="cli" title="Cliente">${projCliOpts(p)}</select>`:'<span style="flex:1"></span>'}
-    ${isAdmin()?`<button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button>`:''}</div>${isAdmin()?`<div class="clifin" style="padding:8px 0 0"><label class="chk small"><input type="checkbox" data-a="ficha"${p.ficha?' checked':''}> 📋 Ficha de asistencia</label>
-      ${p.ficha?'<span>Precio: el del cliente o el general (con contrato no se cobra)</span>':`<span>Precio/h <input data-a="prate" inputmode="decimal" value="${esc(fin('p:'+p.id)?.rate??'')}" placeholder="${isMulti(p)||cliOf(p)?esc(gFin().rate??'general'):'no se cobra'}"> €</span><span>Precio final estimado <input data-a="pbud" inputmode="decimal" value="${esc(fin('p:'+p.id)?.budget??'')}" placeholder="—" style="width:90px"> €</span>`}</div>${!p.ficha&&budgetOf(p)?budgetBar(budgetOf(p)):''}`:''}${shareRow(p)}${taskBox(p)}</div>`;
+    ${isAdmin()?`<button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button>`:''}</div>
+    <label class="small mute" style="margin:10px 0 4px">📝 Comentarios del proyecto</label><textarea data-a="notes" rows="3" placeholder="Acuerdos con el cliente, datos de acceso no sensibles, pendientes…">${esc(p.notes||'')}</textarea>
+    ${isAdmin()?`<div class="clifin" style="padding:8px 0 0"><label class="chk small"><input type="checkbox" data-a="ficha"${p.ficha?' checked':''}> 📋 Ficha de asistencia</label>
+      ${p.ficha?'<span>Precio: el del cliente o el general (con contrato no se cobra)</span>':`<span>Precio/h <input data-a="prate" inputmode="decimal" value="${esc(fin('p:'+p.id)?.rate??'')}" placeholder="${isMulti(p)||cliOf(p)?esc(gFin().rate??'general'):'no se cobra'}"> €</span><span>Precio final estimado <input data-a="pbud" inputmode="decimal" value="${esc(fin('p:'+p.id)?.budget??'')}" placeholder="—" style="width:90px"> €</span>`}</div>${b?budgetBar(b):''}`:''}${shareRow(p)}${taskBox(p)}</div>`:''}</div>`};
+  const grouped=(ps,pre)=>{ps=ps.filter(pMatch);const gs=byClient(ps);
+    if(gs.length===1&&!gs[0].c.id)return ps.map(row).join('');
+    return gs.map(g=>{const k=pre+(g.c.id||'none'),shut=UIO.g.has(k)&&!PQ;
+      return `<div class="grp gtog" data-g="${esc(k)}"><span class="car${shut?'':' rot'}">▸</span>${g.c.id&&g.c.id!=='__multi'?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)} <span class="mute" style="font-weight:400">(${g.ps.length})</span></div>`+(shut?'':g.ps.map(row).join(''))}).join('')};
   const act=active(),arch=visProjs().filter(p=>p.archived);
-  const grouped=ps=>{const gs=byClient(ps);return gs.length===1&&!gs[0].c.id?ps.map(row).join(''):gs.map(g=>`<div class="grp" style="margin-top:14px">${g.c.id?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)}</div>`+g.ps.map(row).join('')).join('')};
-  $('projlist').innerHTML=grouped(act)||'<div class="mute">No hay proyectos activos.</div>';
+  $('projlist').innerHTML=grouped(act,'a:')||`<div class="mute">${PQ?'Ningún proyecto coincide con la búsqueda.':'No hay proyectos activos.'}</div>`;
   const nc=$('newpcli').value;$('newpcli').innerHTML=cliOpts(nc)+'<option value="__multi">🔀 Varios clientes (se elige en cada registro)</option>';$('newpcli').value=nc;$('newpcli').classList.toggle('hidden',!clis().length);
   const np=new Map();for(const x of active())if(cliOf(x))np.set(x.cid,(np.get(x.cid)||0)+1);
   const myCli=new Set([...active().map(p=>p.cid),...ents().map(e=>entCid(e))]);
-  $('clilist').innerHTML=clis().filter(c=>isAdmin()||c.by===S.repo||myCli.has(c.id)).map(c=>`<div class="projrow" data-c="${c.id}"><input type="color" value="${c.color}" data-a="color"><input type="text" value="${esc(c.name)}" data-a="name">
-    <span class="mute small" style="white-space:nowrap">${np.get(c.id)||0} proy.</span>${isAdmin()?'<button data-a="del" class="danger" title="Eliminar">✕</button>':''}</div>${isAdmin()?cliFinRow(c):''}`).join('')
-    ||'<div class="mute small" style="margin-top:6px">Opcional: crea clientes para agrupar tus proyectos.</div>';
-  $('archlist').innerHTML=grouped(arch);$('archcard').classList.toggle('hidden',!arch.length);
+  const cl=clis().filter(c=>isAdmin()||c.by===S.repo||myCli.has(c.id));
+  const clv=cl.filter(c=>cMatch(c)||(PQ&&act.some(p=>p.cid===c.id&&pMatch(p))));
+  $('clicount').textContent=cl.length?`(${PQ?clv.length+' de ':''}${cl.length})`:'';
+  const secOpen=UIO.cs||!!PQ;$('clisec').classList.toggle('shut',!secOpen);
+  $('clilist').innerHTML=!secOpen?'':clv.map(c=>{const open=UIO.c.has(c.id);
+    return `<div class="ccard${open?' open':''}" data-c="${c.id}"><div class="phead" data-tog="c"><span class="car">▸</span><span class="dot" style="background:${c.color}"></span><span class="pn">${esc(c.name)}${c.contract?' <span class="small pos">· contrato</span>':''}</span><span class="mute small">${np.get(c.id)||0} proy.</span></div>
+    ${open?`<div class="pbody"><div class="projrow" style="border:0;padding-top:0"><input type="color" value="${c.color}" data-a="color"><input type="text" value="${esc(c.name)}" data-a="name">${isAdmin()?'<button data-a="del" class="danger" title="Eliminar">✕</button>':''}</div>${isAdmin()?cliFinRow(c):''}</div>`:''}</div>`}).join('')
+    ||`<div class="mute small" style="margin-top:6px">${PQ?'Ningún cliente coincide.':'Opcional: crea clientes para agrupar tus proyectos.'}</div>`;
+  $('archlist').innerHTML=grouped(arch,'x:');$('archcard').classList.toggle('hidden',!arch.filter(pMatch).length);
 }
+$('psearch').oninput=()=>{PQ=norm($('psearch').value.trim());$('psclear').classList.toggle('hidden',!PQ);renderProj()};
+$('psclear').onclick=()=>{$('psearch').value='';$('psearch').oninput();$('psearch').focus()};
+$('clihead').onclick=()=>{UIO.cs=!UIO.cs;saveUIO();renderProj()};
+$('pallbtn').onclick=()=>{const any=UIO.p.size||UIO.c.size;if(any){UIO.p.clear();UIO.c.clear()}else{for(const g of document.querySelectorAll('#projlist .gtog'))UIO.g.add(g.dataset.g)}saveUIO();renderProj()};
+/* Abrir/cerrar filas y grupos (sin interferir con campos y botones) */
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#v-proj')||e.target.closest('input,select,textarea,button,label'))return;
+  const g=e.target.closest('.gtog');if(g){const k=g.dataset.g;UIO.g.has(k)?UIO.g.delete(k):UIO.g.add(k);saveUIO();renderProj();return}
+  const h=e.target.closest('.phead');if(!h)return;
+  const box=h.parentElement,set=h.dataset.tog==='p'?UIO.p:UIO.c,id=box.dataset.p||box.dataset.c;
+  set.has(id)?set.delete(id):set.add(id);saveUIO();renderProj();
+},true);
 const addP=()=>{if(newProject($('newname').value,$('newpcli').value)){$('newname').value='';renderProj()}};
 $('newadd').onclick=addP;$('newname').onkeydown=e=>{if(e.key==='Enter')addP()};
 for(const id of ['projlist','archlist']){
+  $(id).addEventListener('input',e=>{if(e.target.dataset.a!=='notes')return;const p=projById(e.target.closest('[data-p]')?.dataset.p);if(!p)return;p.notes=e.target.value;touch(p);save()});
   $(id).addEventListener('toggle',e=>{const d=e.target;if(d.classList?.contains('tasks')){if(d.open)openTasks.add(d.dataset.p);else openTasks.delete(d.dataset.p)}},true);
   $(id).addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.a==='tnew')e.target.nextElementSibling.click()});
-  $(id).onchange=e=>{const a=e.target.dataset.a,p=projById(e.target.closest('[data-p]')?.dataset.p);if(!p)return;
+  $(id).onchange=e=>{const a=e.target.dataset.a,p=projById(e.target.closest('[data-p]')?.dataset.p);if(!p||a==='notes')return;
     const t=taskById(e.target.closest('[data-t]')?.dataset.t);
     if(t&&a==='tdone'){t.done=e.target.checked;touch(t);save();renderProj();return}
     if(t&&a==='tname'){if(e.target.value.trim()){t.name=e.target.value.trim();touch(t);save()}return}
