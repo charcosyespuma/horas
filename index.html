@@ -203,6 +203,7 @@ ol.small li{margin:4px 0}
     <div class="row small mute" style="margin-bottom:6px">Colores del gráfico: <span class="seg" id="rby"><button data-b="proj" class="on">Proyecto</button><button data-b="cli">Cliente</button></span></div>
     <div id="rchart"></div>
   </div>
+  <div class="card hidden" id="rbudcard"><div class="h2"><h2>📊 Proyectos con presupuesto</h2><span class="small mute">Desde el inicio · solo lo ves tú</span></div><div id="rbud"></div></div>
   <div class="card hidden" id="rfincard"><div class="h2"><h2>💶 Rentabilidad por cliente</h2><span class="small mute">Todo el equipo · solo lo ves tú</span></div><div id="rfin"></div></div>
   <div class="card hidden" id="rsatcard"><div class="h2"><h2>🛠️ Asistencia técnica</h2><span class="small mute" id="rsatn"></span></div><div id="rsat"></div></div>
   <div class="card hidden" id="rpercard"><div class="h2"><h2>Por persona</h2></div><div id="rper"></div></div>
@@ -730,7 +731,7 @@ function renderRep(){
   const per=hasTeam()&&who==='all';$('rpercard').classList.toggle('hidden',!per);
   if(per){const ws=['me',...team().map(p=>p.repo)].map(w=>({w,t:VE.filter(e=>WHO.get(e)===w).reduce((s,e)=>s+overlap(e,a,b),0)})).filter(x=>x.t>0).sort((x,y)=>y.t-x.t);
     $('rper').innerHTML=ws.length?ws.map(({w,t},i)=>barRow(COLORS[i%COLORS.length],esc(whoName(w)),t)).join(''):'<div class="mute">Sin tiempo registrado en este periodo.</div>'}
-  renderDetail(VE,a,b,cs);renderSat(VE,a,b);renderFin(a,b);
+  renderDetail(VE,a,b,cs);renderSat(VE,a,b);renderFin(a,b);renderBud();
   $('rcli').innerHTML=cs.length?cs.map(({c,t})=>barRow(c.color,esc(c.name),t)).join(''):'<div class="mute">Sin tiempo registrado en este periodo.</div>';
   $('rproj').innerHTML=ps.length?ps.map(({p,t})=>`<div class="prow"><div class="row"><span class="dot" style="background:${p.color}"></span><span style="flex:1">${esc(p.name)}${isMulti(p)?' <span class="cli small">· varios clientes</span>':cliTag(cliOf(p),'cli small')}</span><b>${fmtH(t)}</b><span class="mute small" style="width:42px;text-align:right">${Math.round(t/total*100)}%</span></div><div class="bar"><i style="width:${t/total*100}%;background:${p.color}"></i></div>${taskRows(p,a,b)}</div>`).join('')
     :'<div class="mute">Sin tiempo registrado en este periodo.</div>';
@@ -772,6 +773,23 @@ function entRate(e){const p=projById(e.pid),cid=entCid(e);
   if(hasFicha(p))return e.contract?0:rateOf(cid);
   const pr=projRate(p);if(pr!==null)return pr;
   return cid?rateOf(cid):0}
+/* Presupuesto de un proyecto: horas de todo el equipo desde el inicio, valoradas a su precio por hora */
+function budgetOf(p){const bud=num(fin('p:'+p.id)?.budget);if(!bud)return null;
+  const L=viewEnts('all').filter(e=>e.pid===p.id),g=num(gFin().rate)||0;
+  const h=L.reduce((s,e)=>s+((e.end||Date.now())-e.start),0)/3600e3;
+  const rate=projRate(p)||(cliOf(p)?rateOf(p.cid):0)||g;
+  const val=L.reduce((s,e)=>s+((e.end||Date.now())-e.start)/3600e3*(entRate(e)||rate),0);
+  const cost=L.reduce((s,e)=>s+((e.end||Date.now())-e.start)/3600e3*costOf(WHO.get(e)||'me'),0);
+  return{bud,h,val,cost,rate,pct:val/bud,left:rate?(bud-val)/rate:null}}
+function budgetBar(b){const c=b.pct>1?'var(--red)':b.pct>.8?'#f2b33d':'var(--ok)';
+  return `<div class="bar" style="height:8px;margin-top:6px"><i style="width:${Math.min(100,b.pct*100)}%;background:${c}"></i></div>
+    <div class="small" style="margin-top:4px;color:${b.pct>1?'var(--red)':'var(--mute)'}">Llevas ${fmtH(b.h*3600e3)} = ${eur(b.val)} de ${eur(b.bud)} (${Math.round(b.pct*100)} %)${
+      b.left===null?'':b.left>=0?` · quedan unas ${fmtH(b.left*3600e3)}`:` · te has pasado ${fmtH(-b.left*3600e3)}`}${Object.values(gFin().costs||{}).some(v=>num(v))?` · margen estimado ${eur(b.bud-b.cost)}`:''}</div>`}
+function renderBud(){
+  const L=isAdmin()?projs().filter(p=>!p.ficha).map(p=>({p,b:budgetOf(p)})).filter(x=>x.b).sort((x,y)=>y.b.pct-x.b.pct):[];
+  $('rbudcard').classList.toggle('hidden',!L.length);if(!L.length)return;
+  $('rbud').innerHTML=L.map(({p,b})=>`<div class="prow"><div class="row"><span class="dot" style="background:${p.color}"></span><span style="flex:1"><b>${esc(p.name)}</b>${p.archived?' <span class="small mute">(archivado)</span>':''}${cliTag(cliOf(p),'cli small')}</span><b>${eur(b.bud)}</b></div>${budgetBar(b)}</div>`).join('');
+}
 function monthsIn(a,b){return rp.type==='month'?1:rp.type==='year'?12:(b-a)/864e5*12/365}
 function renderFin(a,b){
   const show=isAdmin()&&clis().length>0;$('rfincard').classList.toggle('hidden',!show);if(!show)return;
@@ -933,7 +951,7 @@ function renderProj(){
     <div class="row"><input type="color" value="${p.color}" data-a="color"><input type="text" value="${esc(p.name)}" data-a="name"><span class="mute small" style="white-space:nowrap">${fmtH(totals.get(p.id)||0)}</span></div>
     <div class="row">${hasC?`<select data-a="cli" title="Cliente">${projCliOpts(p)}</select>`:'<span style="flex:1"></span>'}
     ${isAdmin()?`<button data-a="arch">${p.archived?'↩ Recuperar':'🗄 Archivar'}</button><button data-a="del" class="danger" title="Eliminar">✕</button>`:''}</div>${isAdmin()?`<div class="clifin" style="padding:8px 0 0"><label class="chk small"><input type="checkbox" data-a="ficha"${p.ficha?' checked':''}> 📋 Ficha de asistencia</label>
-      ${p.ficha?'<span>Precio: el del cliente o el general (con contrato no se cobra)</span>':`<span>Precio/h <input data-a="prate" inputmode="decimal" value="${esc(fin('p:'+p.id)?.rate??'')}" placeholder="${isMulti(p)||cliOf(p)?esc(gFin().rate??'general'):'no se cobra'}"> €</span>`}</div>`:''}${shareRow(p)}${taskBox(p)}</div>`;
+      ${p.ficha?'<span>Precio: el del cliente o el general (con contrato no se cobra)</span>':`<span>Precio/h <input data-a="prate" inputmode="decimal" value="${esc(fin('p:'+p.id)?.rate??'')}" placeholder="${isMulti(p)||cliOf(p)?esc(gFin().rate??'general'):'no se cobra'}"> €</span><span>Precio final estimado <input data-a="pbud" inputmode="decimal" value="${esc(fin('p:'+p.id)?.budget??'')}" placeholder="—" style="width:90px"> €</span>`}</div>${!p.ficha&&budgetOf(p)?budgetBar(budgetOf(p)):''}`:''}${shareRow(p)}${taskBox(p)}</div>`;
   const act=active(),arch=visProjs().filter(p=>p.archived);
   const grouped=ps=>{const gs=byClient(ps);return gs.length===1&&!gs[0].c.id?ps.map(row).join(''):gs.map(g=>`<div class="grp" style="margin-top:14px">${g.c.id?`<span class="dot" style="background:${g.c.color}"></span>`:''}${esc(g.c.name)}</div>`+g.ps.map(row).join('')).join('')};
   $('projlist').innerHTML=grouped(act)||'<div class="mute">No hay proyectos activos.</div>';
@@ -957,7 +975,8 @@ for(const id of ['projlist','archlist']){
     if(a==='tnew')return;
     if(a==='color')p.color=e.target.value;if(a==='name'&&e.target.value.trim())p.name=e.target.value.trim();
     if(a==='ficha'){p.ficha=e.target.checked;touch(p);save();renderProj();return}
-    if(a==='prate'){setFin('p:'+p.id,{rate:num(e.target.value)});return}
+    if(a==='prate'){setFin('p:'+p.id,{rate:num(e.target.value)});renderProj();return}
+    if(a==='pbud'){setFin('p:'+p.id,{budget:num(e.target.value)});renderProj();return}
     if(a==='cli'){const v=e.target.value;p.multi=v==='__multi';p.cid=p.multi?'':v;touch(p);save();renderProj();return}touch(p);save()};
   $(id).onclick=e=>{const a=e.target.dataset.a,p=projById(e.target.closest('[data-p]')?.dataset.p);if(!p)return;
     const t=taskById(e.target.closest('[data-t]')?.dataset.t);
